@@ -1,4 +1,5 @@
 import ExcelJS from "exceljs";
+import { formatComboForExcel } from "@/lib/utils/comboParser";
 
 const DATA_START_ROW = 11; // 1-indexed in ExcelJS
 
@@ -16,28 +17,6 @@ const TABLE_HEADERS = [
     "Note",
 ];
 
-// Convert internal "code|name|unitPrice (qty)" → "qty name (code)"
-const parseDescriptionForExcel = (desc: string): string => {
-    if (!desc || !desc.includes("|")) return desc || "";
-    return desc
-        .split(" + ")
-        .map((part) => {
-            const segs = part.split("|");
-            if (segs.length >= 3) {
-                const [code, name, priceQty] = segs;
-                const qtyMatch = priceQty?.match(/\((\d+)\)\s*$/);
-                const qty = qtyMatch ? qtyMatch[1] : "1";
-                return `${qty} ${name.trim()} (${code.trim()})`;
-            }
-            if (segs.length === 2) {
-                const [code, name] = segs;
-                return `${name.trim()} (${code.trim()})`;
-            }
-            return part;
-        })
-        .join(" + ");
-};
-
 const HEADER_COLOR = "FFC0504D"; // KFC red — same as table header
 
 const applyStyle = (worksheet: ExcelJS.Worksheet, dataRowCount: number) => {
@@ -45,7 +24,7 @@ const applyStyle = (worksheet: ExcelJS.Worksheet, dataRowCount: number) => {
     worksheet.columns = [
         { width: 18 }, // A
         { width: 25 }, // B
-        { width: 30 }, // C
+        { width: 45 }, // C (Description: rộng hơn để chứa các thành phần và lựa chọn OR)
         { width: 22 }, // D
         { width: 25 }, // E
         { width: 20 }, // F
@@ -191,9 +170,11 @@ export async function exportRequestToExcel(request: any, details: any[]): Promis
     // ── Data rows ─────────────────────────────────────────────────────────────
     details.forEach((item, index) => {
         const row = ws.getRow(DATA_START_ROW + index);
+        const formattedDesc = formatComboForExcel(item.description);
+
         row.getCell(1).value  = item.itemcode    || "";
         row.getCell(2).value  = item.itemname    || "";
-        row.getCell(3).value  = parseDescriptionForExcel(item.description);
+        row.getCell(3).value  = formattedDesc as any;
         row.getCell(4).value  = item.itemtype    || "";
         row.getCell(5).value  = "";
         row.getCell(6).value  = item.discount    ?? "";
@@ -202,6 +183,15 @@ export async function exportRequestToExcel(request: any, details: any[]): Promis
         row.getCell(9).value  = item.enddate     || "";
         row.getCell(10).value = item.servicetype || "";
         row.getCell(11).value = item.notes       || "";
+
+        // Tự động tính toán chiều cao dòng theo số lượng dòng con của combo
+        if (typeof formattedDesc === "object" && formattedDesc !== null && "richText" in formattedDesc) {
+            const lineCount = (item.description || "").split(" + ").filter(Boolean).length;
+            if (lineCount > 1) {
+                row.height = Math.max(24, lineCount * 18);
+            }
+        }
+
         row.commit();
     });
 

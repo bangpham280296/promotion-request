@@ -20,41 +20,7 @@ import VoucherifyStatusBadge from "@/components/voucherify/VoucherifyStatusBadge
 import VoucherifyPushModal from "@/components/voucherify/VoucherifyPushModal";
 import type { DiscountMetadata } from "@/types/discount-metadata";
 import { formatCurrency } from "@/lib/utils/formatCurrency";
-
-function DescriptionCell({ value }: { value: string }) {
-    if (!value || !value.includes("|")) return <span>{value ?? "-"}</span>;
-    return (
-        <div className="flex flex-col gap-1">
-            {value.split(" + ").filter(Boolean).map((groupStr, gi) => {
-                const alternatives = groupStr.split(" OR ").filter(Boolean);
-                return (
-                    <div key={gi} className="flex flex-col">
-                        {alternatives.map((part, ai) => {
-                            const segs = part.trim().split("|");
-                            let display = "";
-                            if (segs.length >= 3) {
-                                const [code, name, priceQty] = segs;
-                                const qty = priceQty?.match(/\((\d+)\)\s*$/)?.[1] ?? "";
-                                display = `${code} - ${name}${qty ? ` (${qty})` : ""}`;
-                            } else {
-                                const [code, name] = segs;
-                                display = code && name ? `${code} - ${name}` : part.trim();
-                            }
-                            return (
-                                <span key={ai} className="whitespace-nowrap text-theme-sm">
-                                    {ai === 0
-                                        ? `• ${display}`
-                                        : <><span className="inline-block mx-1 text-[10px] font-bold text-brand-500">OR</span>{display}</>
-                                    }
-                                </span>
-                            );
-                        })}
-                    </div>
-                );
-            })}
-        </div>
-    );
-}
+import DescriptionCell from "@/components/common/DescriptionCell";
 
 const formatVNDateTime = (dateStr: string | null | undefined) => {
     if (!dateStr) return "-";

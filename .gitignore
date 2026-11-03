@@ -50,3 +50,7 @@ next-env.d.ts
 
 # Excel & temporary data files
 *.xlsx
+
+# Agent & Tooling artifacts (local only)
+.agents/
+graphify-out/

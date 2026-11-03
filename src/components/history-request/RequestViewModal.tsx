@@ -17,6 +17,7 @@ import { usePOSVerify, type POSVerifyResult } from "@/hooks/usePOSVerify";
 import useProfile from "@/hooks/useProfile";
 import { POSVerifyButton, POSVerifyStatusCell, POSVerifyDiffRow } from "@/components/pos-verify/POSVerify";
 import { formatCurrency } from "@/lib/utils/formatCurrency";
+import DescriptionCell from "@/components/common/DescriptionCell";
 
 const statusBadgeColor = (name: string): "success" | "warning" | "error" | "info" => {
     const n = name.toLowerCase();
@@ -30,41 +31,6 @@ const STATUS_OPTIONS = [
     { value: "1", label: "Actived" },
     { value: "2", label: "Inactive" },
 ];
-
-function DescriptionCell({ value }: { value: string }) {
-    if (!value || !value.includes("|")) return <span>{value ?? "-"}</span>;
-    return (
-        <div className="flex flex-col gap-1">
-            {value.split(" + ").filter(Boolean).map((groupStr, gi) => {
-                const alternatives = groupStr.split(" OR ").filter(Boolean);
-                return (
-                    <div key={gi} className="flex flex-col">
-                        {alternatives.map((part, ai) => {
-                            const segs = part.trim().split("|");
-                            let display = "";
-                            if (segs.length >= 3) {
-                                const [code, name, priceQty] = segs;
-                                const qty = priceQty?.match(/\((\d+)\)\s*$/)?.[1] ?? "";
-                                display = `${code} - ${name}${qty ? ` (${qty})` : ""}`;
-                            } else {
-                                const [code, name] = segs;
-                                display = code && name ? `${code} - ${name}` : part.trim();
-                            }
-                            return (
-                                <span key={ai} className="whitespace-nowrap text-theme-sm">
-                                    {ai === 0
-                                        ? `• ${display}`
-                                        : <><span className="inline-block mx-1 text-[10px] font-bold text-brand-500">OR</span>{display}</>
-                                    }
-                                </span>
-                            );
-                        })}
-                    </div>
-                );
-            })}
-        </div>
-    );
-}
 
 const emptyForm: FormState = {
     itemcode: "",
@@ -500,7 +466,7 @@ export default function RequestViewModal({ isOpen, onClose, request, onSave, onD
                                         <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-400 dark:text-gray-500">End</th>
                                         <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-400 dark:text-gray-500">Notes</th>
                                         {isEditing && (
-                                            <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-400 dark:text-gray-500">Action</th>
+                                             <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-400 dark:text-gray-500">Action</th>
                                         )}
                                         {verifyResults.length > 0 && (
                                             <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-400 dark:text-gray-500">
@@ -648,4 +614,3 @@ export default function RequestViewModal({ isOpen, onClose, request, onSave, onD
         </>
     );
 }
-

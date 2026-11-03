@@ -12,6 +12,9 @@ import Button from "@/components/ui/button/Button";
 import Input from "@/components/form/input/InputField";
 import { ListIcon, PlusIcon, TrashBinIcon } from "@/icons";
 import ItemPickerModal from "./ItemPickerModal";
+import { toDBDescription } from "@/lib/utils/comboParser";
+
+export { toDBDescription };
 
 const MAX_QTY = 10;
 
@@ -115,27 +118,6 @@ const parseValue = (value: string): ComboItem[] => {
     return value.split(" + ").filter(Boolean).flatMap((groupStr, groupIdx) =>
         groupStr.split(" OR ").filter(Boolean).map((part) => parseItem(part, groupIdx))
     );
-};
-
-/** Dùng khi lưu DB: chuyển về format "code|name|unitPrice (qty) + ..." */
-export const toDBDescription = (description: string): string => {
-    if (!description || !description.includes("|")) return description;
-    return description
-        .split(" + ")
-        .map((groupStr) =>
-            groupStr
-                .split(" OR ")
-                .map((part) => {
-                    const segments = part.trim().split("|");
-                    if (segments.length >= 5) {
-                        const [code = "", name = "", qty = "", , unitPrice = ""] = segments;
-                        return `${code}|${name}|${unitPrice} (${qty})`;
-                    }
-                    return part.trim();
-                })
-                .join(" OR ")
-        )
-        .join(" + ");
 };
 
 // ─── Component ────────────────────────────────────────────────────────────────

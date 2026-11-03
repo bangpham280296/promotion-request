@@ -64,36 +64,42 @@ export default function Calendar() {
       const { data, error } = await supabase
         .from("promotiondetail")
         .select(
-          "reqdtlid, reqid, itemcode, itemname, description, itemtype, price, discount, startdate, enddate, requests(requestcode, promotionname)"
+          "reqdtlid, reqid, itemcode, itemname, description, itemtype, price, discount, startdate, enddate, requests!inner(requestcode, promotionname, stt)"
         )
         .not("startdate", "is", null)
+        .eq("requests.stt", 1)
         .gte("startdate", startStr)
         .lte("startdate", endStr);
 
       if (error) throw error;
 
-      const mapped: CalendarEvent[] = (data ?? []).map((item: any) => {
-        const type = (item.itemtype || "combo").toLowerCase();
-        const eventDate = String(item.startdate).substring(0, 10);
-        const reqObj = Array.isArray(item.requests) ? item.requests[0] : item.requests;
+      const mapped: CalendarEvent[] = (data ?? [])
+        .filter((item: any) => {
+          const reqObj = Array.isArray(item.requests) ? item.requests[0] : item.requests;
+          return reqObj && reqObj.stt === 1;
+        })
+        .map((item: any) => {
+          const type = (item.itemtype || "combo").toLowerCase();
+          const eventDate = String(item.startdate).substring(0, 10);
+          const reqObj = Array.isArray(item.requests) ? item.requests[0] : item.requests;
 
-        const rawItem: PromotionItem = {
-          ...item,
-          requestcode: reqObj?.requestcode || "N/A",
-          promotionname: reqObj?.promotionname || "N/A",
-        };
+          const rawItem: PromotionItem = {
+            ...item,
+            requestcode: reqObj?.requestcode || "N/A",
+            promotionname: reqObj?.promotionname || "N/A",
+          };
 
-        return {
-          id: String(item.reqdtlid),
-          title: item.itemname,
-          start: eventDate, // STRICT REQUIREMENT: Only show on start date
-          allDay: true,
-          extendedProps: {
-            raw: rawItem,
-            itemType: type,
-          },
-        };
-      });
+          return {
+            id: String(item.reqdtlid),
+            title: item.itemname,
+            start: eventDate, // STRICT REQUIREMENT: Only show on start date
+            allDay: true,
+            extendedProps: {
+              raw: rawItem,
+              itemType: type,
+            },
+          };
+        });
 
       setEvents(mapped);
     } catch (err) {
@@ -167,16 +173,14 @@ export default function Calendar() {
 
     return (
       <div
-        className={`group flex items-center gap-1.5 w-full px-2 py-0.5 rounded-md text-xs font-medium border transition-all duration-150 hover:shadow-xs hover:scale-[1.01] cursor-pointer overflow-hidden ${
-          isCombo
-            ? "bg-amber-50 text-amber-800 border-amber-200/80 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/40"
-            : "bg-blue-50 text-blue-800 border-blue-200/80 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800/40"
-        }`}
+        className={`group flex items-center gap-1.5 w-full px-2 py-0.5 rounded-md text-xs font-medium border transition-all duration-150 hover:shadow-xs hover:scale-[1.01] cursor-pointer overflow-hidden ${isCombo
+          ? "bg-amber-50 text-amber-800 border-amber-200/80 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/40"
+          : "bg-blue-50 text-blue-800 border-blue-200/80 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800/40"
+          }`}
       >
         <span
-          className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-            isCombo ? "bg-amber-500" : "bg-blue-500"
-          }`}
+          className={`w-1.5 h-1.5 rounded-full shrink-0 ${isCombo ? "bg-amber-500" : "bg-blue-500"
+            }`}
         />
         <span className="truncate font-medium">{eventInfo.event.title}</span>
       </div>
@@ -353,46 +357,82 @@ export default function Calendar() {
                     No promotions found for this date.
                   </div>
                 ) : (
-                  dayItems.map((item) => (
-                    <div
-                      key={item.reqdtlid}
-                      onClick={() => setActiveItem(item)}
-                      className="p-3.5 rounded-xl border border-gray-200/80 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/40 hover:bg-white dark:hover:bg-gray-800 hover:border-brand-500/50 hover:shadow-xs cursor-pointer transition-all group"
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded-md bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300">
-                            {item.itemcode}
+                  dayItems.map((item) => {
+                    const isCombo = (item.itemtype || "combo").toLowerCase() === "combo";
+                    const isDifferentPromoName =
+                      item.promotionname &&
+                      item.promotionname !== "N/A" &&
+                      item.promotionname.toLowerCase() !== item.itemname?.toLowerCase();
+
+                    return (
+                      <div
+                        key={item.reqdtlid}
+                        onClick={() => setActiveItem(item)}
+                        className="p-4 rounded-xl border border-gray-200/90 dark:border-gray-800 bg-white dark:bg-gray-850 hover:border-brand-500/60 dark:hover:border-brand-500/60 hover:shadow-md cursor-pointer transition-all duration-150 group flex flex-col gap-2.5"
+                      >
+                        {/* Top Header: Request Code + Promo Campaign + Type Badge */}
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            {item.requestcode && item.requestcode !== "N/A" && (
+                              <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-md bg-brand-50 text-brand-600 dark:bg-brand-950/50 dark:text-brand-400 border border-brand-200/60 dark:border-brand-800/60 shrink-0">
+                                {item.requestcode}
+                              </span>
+                            )}
+                            {isDifferentPromoName && (
+                              <span
+                                className="text-xs font-medium text-gray-500 dark:text-gray-400 truncate"
+                                title={item.promotionname}
+                              >
+                                {item.promotionname}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Main Item Row: Item Code & Name on Left, Price Badge on Right */}
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex items-baseline gap-2 min-w-0">
+                            {item.itemcode && (
+                              <span className="text-xs font-mono font-bold text-gray-700 dark:text-gray-500 shrink-0">
+                                #{item.itemcode}
+                              </span>
+                            )}
+                            <h4 className="text-sm font-bold text-gray-700 dark:text-white group-hover:text-brand-600 dark:group-hover:text-brand-400 transition-colors leading-snug">
+                              {item.itemname}
+                            </h4>
+                          </div>
+
+                          <span
+                            className={`text-[11px] px-2.5 py-0.5 rounded-full font-semibold uppercase tracking-wider shrink-0 ${isCombo
+                              ? "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300"
+                              : "bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300"
+                              }`}
+                          >
+                            {item.itemtype || "Combo"}
                           </span>
-                          {item.requestcode && item.requestcode !== "N/A" && (
-                            <span className="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-brand-50 text-brand-600 dark:bg-brand-950/40 dark:text-brand-400 border border-brand-200/50">
-                              {item.requestcode}
+                        </div>
+                        <div className="flex items-center justify-end">
+                          {item.price !== undefined && item.price !== null && (
+                            <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 shrink-0 whitespace-nowrap bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-md border border-emerald-200/60 dark:border-emerald-800/50">
+                              {Number(item.price).toLocaleString("en-US")} VND
                             </span>
                           )}
                         </div>
-                        <span className="text-[11px] px-2 py-0.5 rounded-full font-medium bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 shrink-0">
-                          {item.itemtype || "Combo"}
-                        </span>
-                      </div>
-                      <h4 className="mt-2 text-sm font-semibold text-gray-900 dark:text-white group-hover:text-brand-600 transition-colors">
-                        {item.itemname}
-                      </h4>
-                      {item.promotionname && item.promotionname !== "N/A" && (
-                        <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 line-clamp-1">
-                          Promotion: <span className="font-medium text-gray-700 dark:text-gray-300">{item.promotionname}</span>
-                        </p>
-                      )}
-                      {item.price !== undefined && item.price !== null && (
-                        <div className="mt-2 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-                          Price: {Number(item.price).toLocaleString("en-US")} VND
+                        {/* Footer Row: End Date & Details Link */}
+                        <div className="flex items-center justify-between text-xs pt-2 border-t border-gray-100 dark:border-gray-800/80">
+                          <div className="flex items-center gap-1.5 text-gray-500 dark:text-gray-400">
+                            <span>End Date:</span>
+                            <span className="font-medium text-gray-700 dark:text-gray-300">
+                              {item.enddate?.substring(0, 10) || "N/A"}
+                            </span>
+                          </div>
+                          <span className="text-brand-600 dark:text-brand-400 font-semibold text-xs group-hover:translate-x-0.5 transition-transform inline-flex items-center gap-0.5">
+                            Details →
+                          </span>
                         </div>
-                      )}
-                      <div className="mt-2 flex items-center justify-between text-[11px] text-gray-400 pt-2 border-t border-gray-200/60 dark:border-gray-700/60">
-                        <span>End Date: {item.enddate?.substring(0, 10) || "N/A"}</span>
-                        <span className="text-brand-600 font-medium group-hover:underline">Details →</span>
                       </div>
-                    </div>
-                  ))
+                    );
+                  })
                 )}
               </div>
             </div>
@@ -417,51 +457,63 @@ export default function Calendar() {
             </div>
 
             <div className="mt-4 space-y-3.5 text-sm">
-              {/* Promotion Name */}
-              <div>
-                <label className="text-xs font-medium text-gray-400">Promotion Name</label>
-                <div className="mt-0.5 font-bold text-gray-900 dark:text-white text-base">
-                  {activeItem.promotionname && activeItem.promotionname !== "N/A"
-                    ? activeItem.promotionname
-                    : activeItem.itemname}
-                </div>
-              </div>
-
-              {/* Request Code & Item Code */}
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="text-xs font-medium text-gray-400">Request Code</label>
-                  <div className="mt-0.5 font-mono text-brand-600 dark:text-brand-400 font-bold text-sm">
-                    {activeItem.requestcode || "N/A"}
+              {/* Row 1: Promotion Name & Request Code on same row */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 rounded-xl bg-gray-50/80 dark:bg-gray-800/40 border border-gray-200/70 dark:border-gray-800">
+                <div className="sm:col-span-2">
+                  <label className="text-xs font-medium text-gray-400">Promotion Name</label>
+                  <div
+                    className="mt-0.5 font-bold text-gray-900 dark:text-white text-base leading-snug"
+                    title={activeItem.promotionname || activeItem.itemname}
+                  >
+                    {activeItem.promotionname && activeItem.promotionname !== "N/A"
+                      ? activeItem.promotionname
+                      : activeItem.itemname}
                   </div>
                 </div>
                 <div>
+                  <label className="text-xs font-medium text-gray-400">Request Code</label>
+                  <div className="mt-1">
+                    <span className="inline-block font-mono text-brand-600 dark:text-brand-400 font-bold text-xs bg-white dark:bg-gray-800 px-2 py-1 rounded-md border border-brand-200/60 dark:border-brand-800/60 shadow-2xs">
+                      {activeItem.requestcode || "N/A"}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Row 2: Item Code & Item / Combo Name on same row */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 rounded-xl border border-gray-200/60 dark:border-gray-800">
+                <div>
                   <label className="text-xs font-medium text-gray-400">Item Code</label>
-                  <div className="mt-0.5 font-mono text-gray-800 dark:text-gray-200 font-medium">
+                  <div className="mt-0.5 font-mono font-semibold text-gray-800 dark:text-gray-200">
                     {activeItem.itemcode || "N/A"}
                   </div>
                 </div>
-              </div>
-
-              {/* Item / Combo Name */}
-              <div>
-                <label className="text-xs font-medium text-gray-400">Item / Combo Name</label>
-                <div className="mt-0.5 font-semibold text-gray-800 dark:text-gray-200">
-                  {activeItem.itemname}
+                <div className="sm:col-span-2">
+                  <label className="text-xs font-medium text-gray-400">Item / Combo Name</label>
+                  <div className="mt-0.5 font-semibold text-gray-900 dark:text-white">
+                    {activeItem.itemname}
+                  </div>
                 </div>
               </div>
 
-              {/* Type & Price */}
-              <div className="grid grid-cols-2 gap-4">
+              {/* Row 3: Type & Price on same row */}
+              <div className="grid grid-cols-2 gap-3 p-3 rounded-xl border border-gray-200/60 dark:border-gray-800">
                 <div>
                   <label className="text-xs font-medium text-gray-400">Type</label>
-                  <div className="mt-0.5 capitalize text-gray-800 dark:text-gray-200">
-                    {activeItem.itemtype || "Combo"}
+                  <div className="mt-1">
+                    <span
+                      className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-medium ${(activeItem.itemtype || "combo").toLowerCase() === "combo"
+                        ? "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300"
+                        : "bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300"
+                        }`}
+                    >
+                      {activeItem.itemtype || "Combo"}
+                    </span>
                   </div>
                 </div>
                 <div>
                   <label className="text-xs font-medium text-gray-400">Price</label>
-                  <div className="mt-0.5 font-semibold text-emerald-600 dark:text-emerald-400">
+                  <div className="mt-0.5 font-bold text-emerald-600 dark:text-emerald-400 text-sm">
                     {activeItem.price !== undefined && activeItem.price !== null
                       ? `${Number(activeItem.price).toLocaleString("en-US")} VND`
                       : "N/A"}
@@ -469,8 +521,8 @@ export default function Calendar() {
                 </div>
               </div>
 
-              {/* Start Date & End Date */}
-              <div className="grid grid-cols-2 gap-4">
+              {/* Row 4: Start Date & End Date on same row */}
+              <div className="grid grid-cols-2 gap-3 p-3 rounded-xl border border-gray-200/60 dark:border-gray-800">
                 <div>
                   <label className="text-xs font-medium text-gray-400">Start Date</label>
                   <div className="mt-0.5 text-gray-800 dark:text-gray-200 font-medium">
