@@ -27,9 +27,10 @@ export default function RequestForm() {
     const { isOpen: isSuccessOpen, openModal: openSuccess, closeModal: closeSuccess } = useModal();
 
     const [loading, setLoading] = useState(false);
+    const [submitStatus, setSubmitStatus] = useState("");
     const [req, setReq] = useState<any>({ ...emptyReq });
     const [details, setDetails] = useState<any[]>([]);
-    const [submittedInfo, setSubmittedInfo] = useState({ requestcode: "", promotionname: "" });
+    const [submittedInfo, setSubmittedInfo] = useState({ requestcode: "", promotionname: "", attachedCount: 0 });
     const [codeRefreshKey, setCodeRefreshKey] = useState(0);
 
     const resetForm = () => {
@@ -85,26 +86,63 @@ export default function RequestForm() {
                 stt: 1,
             };
 
+            setSubmitStatus("Saving request...");
             const result = await addRequest(mappedReq, mappedDetails);
 
-            // Gửi email thông báo tự động (Fail-safe: không gián đoạn luồng tạo request nếu mail lỗi)
-            try {
-                const mailRes = await fetch("/api/requests/send-notification", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ reqid: result.reqid }),
-                });
-                const mailData = await mailRes.json();
-                if (!mailRes.ok || !mailData.success) {
-                    toast.warning("Tạo request thành công nhưng gửi email thông báo thất bại!");
+            // Upload proposals in a single parallel batch (Fail-safe, zero DB race condition)
+            const filesToUpload: File[] = req.proposalFiles || (req.proposalFile ? [req.proposalFile] : []);
+            let attachedCount = 0;
+            if (filesToUpload.length > 0) {
+                setSubmitStatus(
+                    `Uploading ${filesToUpload.length} proposal ${filesToUpload.length === 1 ? "document" : "documents"}...`
+                );
+                try {
+                    const uploadData = new FormData();
+                    for (const f of filesToUpload) {
+                        uploadData.append("file", f);
+                    }
+                    uploadData.append("reqid", String(result.reqid));
+                    uploadData.append("requestcode", result.requestcode ?? "");
+                    if (profile?.department?.deptcode) {
+                        uploadData.append("deptcode", profile.department.deptcode);
+                    }
+
+                    const upRes = await fetch("/api/requests/upload-proposal", {
+                        method: "POST",
+                        body: uploadData,
+                    });
+                    const upJson = await upRes.json();
+                    if (upRes.ok && upJson.success) {
+                        attachedCount = upJson.data?.uploadedCount ?? filesToUpload.length;
+                    } else {
+                        toast.warning("Request created, but proposal upload failed. You can re-attach it in My Requests!");
+                    }
+                } catch (uploadErr) {
+                    console.error("Upload proposal error:", uploadErr);
+                    toast.warning("Unable to upload proposal files at this time. You can attach them later in My Requests!");
                 }
-            } catch (mailErr) {
-                toast.warning("Tạo request thành công nhưng không thể kết nối gửi email!");
             }
+
+            // Fire-and-forget notification email (non-blocking so user sees success modal immediately)
+            fetch("/api/requests/send-notification", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ reqid: result.reqid }),
+            })
+                .then(async (mailRes) => {
+                    const mailData = await mailRes.json().catch(() => null);
+                    if (!mailRes.ok || !mailData?.success) {
+                        toast.warning("Request created, but notification email failed to send.");
+                    }
+                })
+                .catch(() => {
+                    toast.warning("Request created, but could not connect to email service.");
+                });
 
             setSubmittedInfo({
                 requestcode: result.requestcode ?? "",
                 promotionname: req.promotionname,
+                attachedCount,
             });
             openSuccess();
 
@@ -112,6 +150,7 @@ export default function RequestForm() {
             toast.error(err.message);
         } finally {
             setLoading(false);
+            setSubmitStatus("");
         }
     };
 
@@ -137,7 +176,7 @@ export default function RequestForm() {
                         disabled={loading}
                         className="px-4 py-2 bg-blue-500 text-white rounded disabled:opacity-50"
                     >
-                        {loading ? "Submitting..." : "Submit"}
+                        {loading ? (submitStatus || "Submitting...") : "Submit"}
                     </Button>
                 </div>
             </div>
@@ -146,6 +185,7 @@ export default function RequestForm() {
                 isOpen={isSuccessOpen}
                 requestcode={submittedInfo.requestcode}
                 promotionname={submittedInfo.promotionname}
+                attachedCount={submittedInfo.attachedCount}
                 onCreateNew={handleCreateNew}
                 onViewHistory={handleViewHistory}
             />

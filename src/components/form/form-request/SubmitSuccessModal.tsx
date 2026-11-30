@@ -9,6 +9,7 @@ type Props = {
     isOpen: boolean;
     requestcode: string;
     promotionname: string;
+    attachedCount?: number;
     onCreateNew: () => void;
     onViewHistory: () => void;
 };
@@ -17,6 +18,7 @@ export default function SubmitSuccessModal({
     isOpen,
     requestcode,
     promotionname,
+    attachedCount = 0,
     onCreateNew,
     onViewHistory,
 }: Props) {
@@ -85,6 +87,17 @@ export default function SubmitSuccessModal({
                             {promotionname}
                         </p>
                     </div>
+
+                    {attachedCount > 0 && (
+                        <div className="pt-2 border-t border-gray-200/70 dark:border-white/[0.06] flex items-center justify-between text-xs">
+                            <span className="text-gray-400 dark:text-gray-500 uppercase tracking-wide">
+                                Attachments
+                            </span>
+                            <span className="font-medium text-green-600 dark:text-green-400">
+                                {attachedCount} proposal {attachedCount === 1 ? "document" : "documents"} attached
+                            </span>
+                        </div>
+                    )}
                 </div>
 
                 {/* Actions */}

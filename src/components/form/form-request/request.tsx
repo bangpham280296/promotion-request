@@ -7,6 +7,8 @@ import Input from "@/components/form/input/InputField";
 import DatePicker from "@/components/form/date-picker";
 import useProfile from "@/hooks/useProfile";
 import { supabase } from "@/lib/supabase/supabaseClient";
+import { FileText, Paperclip, X } from "lucide-react";
+import { toast } from "sonner";
 
 type RequestProps = {
     value: any;
@@ -45,6 +47,13 @@ export default function RequestInputs({ value, onChange, refreshTrigger = 0 }: R
         onChange({
             ...value,
             [field]: fieldValue,
+        });
+    };
+
+    const handleBatchChange = (updates: Record<string, any>) => {
+        onChange({
+            ...value,
+            ...updates,
         });
     };
 
@@ -146,6 +155,137 @@ export default function RequestInputs({ value, onChange, refreshTrigger = 0 }: R
                             onChange={(e) => handleChange("requester", e.target.value)}
                         />
                     </div>
+                </div>
+
+                {/* ATTACH PROPOSAL FILES (.PDF, MAX 10) */}
+                <div className="pt-4 border-t border-gray-100 dark:border-white/[0.07]">
+                    <div className="flex items-center justify-between mb-2">
+                        <div className="flex items-center gap-2">
+                            <Label>Proposal Documents (.pdf)</Label>
+                            <span className="text-xs px-2 py-0.5 rounded-full bg-brand-50 text-brand-600 dark:bg-brand-950/40 dark:text-brand-400 font-medium">
+                                {(value?.proposalFiles?.length || (value?.proposalFile ? 1 : 0))}/10 files
+                            </span>
+                        </div>
+                        <span className="text-xs text-gray-400">Up to 10 files · Max 25MB each</span>
+                    </div>
+
+                    {/* Files list if any selected */}
+                    {((value?.proposalFiles && value.proposalFiles.length > 0) || value?.proposalFile) ? (
+                        <div className="space-y-2">
+                            {(value?.proposalFiles || (value?.proposalFile ? [value.proposalFile] : [])).map((file: File, fIdx: number) => (
+                                <div
+                                    key={fIdx}
+                                    className="flex items-center justify-between px-3.5 py-2.5 bg-red-50/50 dark:bg-red-950/20 border border-red-200 dark:border-red-900/40 rounded-xl"
+                                >
+                                    <div className="flex items-center gap-2.5 overflow-hidden">
+                                        <div className="p-1.5 bg-red-100 dark:bg-red-900/50 text-red-600 dark:text-red-400 rounded-lg shrink-0">
+                                            <FileText className="w-4 h-4" />
+                                        </div>
+                                        <div className="truncate">
+                                            <p className="text-xs font-semibold text-gray-900 dark:text-white truncate">
+                                                {file.name}
+                                            </p>
+                                            <p className="text-[10px] text-gray-500">
+                                                {(file.size / (1024 * 1024)).toFixed(2)} MB · Ready to upload
+                                            </p>
+                                        </div>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            const currentList: File[] = value?.proposalFiles || (value?.proposalFile ? [value.proposalFile] : []);
+                                            const updated = currentList.filter((_: File, i: number) => i !== fIdx);
+                                            handleBatchChange({
+                                                proposalFiles: updated,
+                                                proposalFile: updated[0] || null,
+                                            });
+                                        }}
+                                        className="p-1 text-gray-400 hover:text-red-500 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+                                        title="Remove file"
+                                    >
+                                        <X className="w-4 h-4" />
+                                    </button>
+                                </div>
+                            ))}
+
+                            {/* Add more files if less than 10 */}
+                            {(value?.proposalFiles?.length || 0) < 10 && (
+                                <label className="flex items-center justify-center gap-2 px-3 py-2 border border-dashed border-gray-300 dark:border-gray-700 hover:border-brand-500 dark:hover:border-brand-400 rounded-xl cursor-pointer text-xs font-medium text-gray-600 dark:text-gray-300 hover:text-brand-600 transition-colors">
+                                    <input
+                                        type="file"
+                                        accept=".pdf,application/pdf"
+                                        multiple
+                                        className="hidden"
+                                        onChange={(e) => {
+                                            const newFiles = e.target.files;
+                                            if (!newFiles) return;
+                                            const currentList: File[] = value?.proposalFiles || (value?.proposalFile ? [value.proposalFile] : []);
+                                            const remaining = 10 - currentList.length;
+                                            const validFiles: File[] = [];
+                                            for (let i = 0; i < Math.min(newFiles.length, remaining); i++) {
+                                                const f = newFiles[i];
+                                                if (!f.name.toLowerCase().endsWith(".pdf")) {
+                                                    toast.error(`"${f.name}" is not a PDF`);
+                                                    continue;
+                                                }
+                                                if (f.size > 25 * 1024 * 1024) {
+                                                    toast.error(`"${f.name}" exceeds 25MB`);
+                                                    continue;
+                                                }
+                                                validFiles.push(f);
+                                            }
+                                            const merged = [...currentList, ...validFiles];
+                                            handleBatchChange({
+                                                proposalFiles: merged,
+                                                proposalFile: merged[0] || null,
+                                            });
+                                            e.target.value = "";
+                                        }}
+                                    />
+                                    <Paperclip className="w-3.5 h-3.5" />
+                                    <span>Add more proposal documents (Up to 10)</span>
+                                </label>
+                            )}
+                        </div>
+                    ) : (
+                        /* Initial empty dropzone */
+                        <label className="flex items-center justify-center gap-3 px-4 py-3 border-2 border-dashed border-gray-200 dark:border-gray-700 hover:border-brand-500 dark:hover:border-brand-400 rounded-xl cursor-pointer bg-gray-50/50 dark:bg-white/[0.02] hover:bg-brand-50/20 transition-all group">
+                            <input
+                                type="file"
+                                accept=".pdf,application/pdf"
+                                multiple
+                                className="hidden"
+                                onChange={(e) => {
+                                    const selected = e.target.files;
+                                    if (!selected) return;
+                                    const validFiles: File[] = [];
+                                    for (let i = 0; i < Math.min(selected.length, 10); i++) {
+                                        const f = selected[i];
+                                        if (!f.name.toLowerCase().endsWith(".pdf")) {
+                                            toast.error(`"${f.name}" is not a PDF format`);
+                                            continue;
+                                        }
+                                        if (f.size > 25 * 1024 * 1024) {
+                                            toast.error(`"${f.name}" exceeds 25MB limit`);
+                                            continue;
+                                        }
+                                        validFiles.push(f);
+                                    }
+                                    if (validFiles.length > 0) {
+                                        handleBatchChange({
+                                            proposalFiles: validFiles,
+                                            proposalFile: validFiles[0],
+                                        });
+                                    }
+                                    e.target.value = "";
+                                }}
+                            />
+                            <Paperclip className="w-5 h-5 text-gray-400 group-hover:text-brand-500 transition-colors" />
+                            <span className="text-sm font-medium text-gray-600 dark:text-gray-300 group-hover:text-brand-600 dark:group-hover:text-brand-400">
+                                Click or drop Proposal documents (.pdf ≤ 25MB, up to 10 files)
+                            </span>
+                        </label>
+                    )}
                 </div>
 
             </div>

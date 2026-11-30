@@ -7,8 +7,9 @@ async function fetcher(userId: string) {
     .from("requests")
     .select(`
       reqid, requestcode, promotionname, startdate, enddate, createdate, updateat, requester,
+      proposals, proposal_url, proposal_file_name, proposal_file_id,
       promotiondetail(*, discount_metadata(metadata)),
-      department(deptname),
+      department(deptname, deptcode),
       employees:employees!request_requester_fkey (fullname),
       stt:status(*)
     `)

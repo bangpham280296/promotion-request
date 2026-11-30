@@ -18,6 +18,7 @@ import useProfile from "@/hooks/useProfile";
 import { POSVerifyButton, POSVerifyStatusCell, POSVerifyDiffRow } from "@/components/pos-verify/POSVerify";
 import { formatCurrency } from "@/lib/utils/formatCurrency";
 import DescriptionCell from "@/components/common/DescriptionCell";
+import ProposalAttachmentCard from "@/components/common/ProposalAttachmentCard";
 
 const statusBadgeColor = (name: string): "success" | "warning" | "error" | "info" => {
     const n = name.toLowerCase();
@@ -82,6 +83,9 @@ export default function RequestViewModal({ isOpen, onClose, request, onSave, onD
     const [selectedType, setSelectedType] = useState("Item");
     const [comboTotal, setComboTotal] = useState(0);
 
+    // --- Proposal file state ---
+    const [proposals, setProposals] = useState<any[]>([]);
+
     const { profile } = useProfile();
     const isAdmin = profile?.role === "admin";
 
@@ -138,6 +142,16 @@ export default function RequestViewModal({ isOpen, onClose, request, onSave, onD
                 startdate: request.startdate ?? "",
                 enddate: request.enddate ?? "",
             });
+            const initialProposals = Array.isArray(request.proposals) && request.proposals.length > 0
+                ? request.proposals
+                : request.proposal_file_id
+                ? [{
+                    fileId: request.proposal_file_id,
+                    fileName: request.proposal_file_name || "Proposal.pdf",
+                    url: request.proposal_url || null,
+                  }]
+                : [];
+            setProposals(initialProposals);
             const mapped = mapDetailsFromRequest(request);
             setDetails(mapped);
             setOriginalDetails(mapped);
@@ -423,6 +437,23 @@ export default function RequestViewModal({ isOpen, onClose, request, onSave, onD
                                 </p>
                             )}
                         </div>
+
+                        {/* Proposal Document Multi-Files Panel */}
+                        <ProposalAttachmentCard
+                            reqid={request.reqid}
+                            requestCode={request.requestcode}
+                            deptCode={request.department?.deptcode}
+                            proposals={proposals}
+                            canEdit={isEditing}
+                            onUpdate={(updatedList) => {
+                                setProposals(updatedList);
+                                request.proposals = updatedList;
+                                request.proposal_file_id = updatedList[0]?.fileId || null;
+                                request.proposal_file_name = updatedList[0]?.fileName || null;
+                                request.proposal_url = updatedList[0]?.url || null;
+                            }}
+                            className="col-span-2 sm:col-span-3"
+                        />
                     </div>
 
                     {/* Promotion Items Table */}

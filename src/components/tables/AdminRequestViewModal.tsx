@@ -21,6 +21,7 @@ import VoucherifyPushModal from "@/components/voucherify/VoucherifyPushModal";
 import type { DiscountMetadata } from "@/types/discount-metadata";
 import { formatCurrency } from "@/lib/utils/formatCurrency";
 import DescriptionCell from "@/components/common/DescriptionCell";
+import ProposalAttachmentCard from "@/components/common/ProposalAttachmentCard";
 
 const formatVNDateTime = (dateStr: string | null | undefined) => {
     if (!dateStr) return "-";
@@ -44,6 +45,7 @@ export default function AdminRequestViewModal({ isOpen, onClose, request, onStat
     const [details, setDetails] = useState<any[]>([]);
     const [expandedDiff, setExpandedDiff] = useState<number | null>(null);
     const [posFilter, setPosFilter] = useState<PosFilter>(null);
+    const [proposals, setProposals] = useState<any[]>([]);
 
     const {
         pushing,
@@ -88,7 +90,19 @@ export default function AdminRequestViewModal({ isOpen, onClose, request, onStat
     }, []);
 
     useEffect(() => {
-        if (request) setLocalSttId(request.stt?.id ?? null);
+        if (request) {
+            setLocalSttId(request.stt?.id ?? null);
+            const initialProposals = Array.isArray(request.proposals) && request.proposals.length > 0
+                ? request.proposals
+                : request.proposal_file_id
+                ? [{
+                    fileId: request.proposal_file_id,
+                    fileName: request.proposal_file_name || "Proposal.pdf",
+                    url: request.proposal_url || null,
+                  }]
+                : [];
+            setProposals(initialProposals);
+        }
     }, [request, isOpen]);
 
     // Lazy fetch promotiondetail khi modal mở; reset POS state khi đổi request
@@ -264,6 +278,23 @@ export default function AdminRequestViewModal({ isOpen, onClose, request, onStat
                                 <p className="text-sm font-medium text-gray-700 dark:text-gray-300">{value ?? "-"}</p>
                             </div>
                         ))}
+
+                        {/* Proposal Attachment Card for Admin */}
+                        <ProposalAttachmentCard
+                            reqid={request.reqid}
+                            requestCode={request.requestcode}
+                            deptCode={request.department?.deptcode}
+                            proposals={proposals}
+                            canEdit={true}
+                            onUpdate={(updatedList) => {
+                                setProposals(updatedList);
+                                request.proposals = updatedList;
+                                request.proposal_file_id = updatedList[0]?.fileId || null;
+                                request.proposal_file_name = updatedList[0]?.fileName || null;
+                                request.proposal_url = updatedList[0]?.url || null;
+                            }}
+                            className="col-span-2 sm:col-span-3"
+                        />
                     </div>
 
                     {/* Promotion Items Table */}

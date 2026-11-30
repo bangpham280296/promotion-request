@@ -119,7 +119,8 @@ export default function BasicTableOne() {
       .from("requests")
       .select(
         `reqid, requestcode, promotionname, startdate, enddate, createdate, updateat,
-         department(deptname),
+         proposals, proposal_file_id, proposal_file_name, proposal_url,
+         department(deptname, deptcode),
          employees:employees!request_requester_fkey(fullname),
          stt:status(id, name)`,
         { count: "exact" }

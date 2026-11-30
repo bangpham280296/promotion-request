@@ -54,3 +54,9 @@ next-env.d.ts
 # Agent & Tooling artifacts (local only)
 .agents/
 graphify-out/
+
+# Google Drive Service Account Credentials (strict security)
+google-drive-key.json
+*service-account*.json
+nomadic-vertex-*.json
+
