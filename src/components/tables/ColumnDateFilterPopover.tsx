@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useEffect, FC } from "react";
+import { createPortal } from "react-dom";
 import DatePicker from "@/components/form/date-picker";
 
 export interface DateFilterValue {
@@ -36,7 +37,14 @@ export const START_DATE_PRESETS = [
   },
   {
     id: "actived",
-    label: "Actived",
+    label: "Active",
+    badgeColor: "bg-blue-500",
+    textClass: "text-blue-700 dark:text-blue-400",
+    bgClass: "bg-blue-50 hover:bg-blue-100 dark:bg-blue-500/10 dark:hover:bg-blue-500/20 border-blue-200 dark:border-blue-500/30",
+  },
+  {
+    id: "started",
+    label: "Started",
     badgeColor: "bg-rose-500",
     textClass: "text-rose-700 dark:text-rose-400",
     bgClass: "bg-rose-50 hover:bg-rose-100 dark:bg-rose-500/10 dark:hover:bg-rose-500/20 border-rose-200 dark:border-rose-500/30",
@@ -78,6 +86,8 @@ const ColumnDateFilterPopover: FC<ColumnDateFilterPopoverProps> = ({
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
+  const [coords, setCoords] = useState<{ top: number; left: number } | null>(null);
 
   // Draft state while popover is open
   const [tempPreset, setTempPreset] = useState<string | null>(value.preset);
@@ -88,24 +98,47 @@ const ColumnDateFilterPopover: FC<ColumnDateFilterPopoverProps> = ({
   // Active status check
   const isActive = Boolean(value.preset || value.from || value.to);
 
-  // Sync draft state with external values whenever opened
+  // Sync draft state & position when opened
   useEffect(() => {
     if (isOpen) {
       setTempPreset(value.preset);
       setTempFrom(value.from ?? "");
       setTempTo(value.to ?? "");
       setPickerResetKey((k) => k + 1);
+
+      const updatePosition = () => {
+        if (!containerRef.current) return;
+        const rect = containerRef.current.getBoundingClientRect();
+        const popoverWidth = window.innerWidth >= 640 ? 350 : 320;
+        const estimatedHeight = 530;
+        const left =
+          align === "right"
+            ? Math.max(8, rect.right - popoverWidth)
+            : Math.min(rect.left, window.innerWidth - popoverWidth - 8);
+        const top =
+          rect.bottom + 8 + estimatedHeight > window.innerHeight
+            ? Math.max(8, window.innerHeight - estimatedHeight - 8)
+            : rect.bottom + 8;
+        setCoords({ top, left });
+      };
+
+      updatePosition();
+      window.addEventListener("resize", updatePosition);
+      return () => window.removeEventListener("resize", updatePosition);
+    } else {
+      setCoords(null);
     }
-  }, [isOpen, value]);
+  }, [isOpen, value, align]);
 
   // Handle outside click & escape key
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       const target = e.target as HTMLElement;
-      // Do not close if click is inside popover or inside a flatpickr calendar popup
+      // Do not close if click is inside trigger, portaled popover, or flatpickr calendar
       if (
         containerRef.current &&
         !containerRef.current.contains(target) &&
+        !(popoverRef.current && popoverRef.current.contains(target)) &&
         !target.closest(".flatpickr-calendar")
       ) {
         setIsOpen(false);
@@ -202,14 +235,17 @@ const ColumnDateFilterPopover: FC<ColumnDateFilterPopoverProps> = ({
         )}
       </button>
 
-      {/* Popover Dropdown Panel */}
-      {isOpen && (
-        <div
-          onClick={(e) => e.stopPropagation()}
-          className={`absolute top-full mt-2 ${
-            align === "right" ? "right-0" : "left-0"
-          } w-80 sm:w-[350px] rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-white/[0.1] shadow-2xl dark:shadow-black/70 ring-1 ring-black/5 dark:ring-white/10 z-50 p-4 text-left font-normal normal-case animate-in fade-in zoom-in-95 duration-100`}
-        >
+      {/* Popover Dropdown Panel (Portaled to body so table scroll never clips it) */}
+      {isOpen &&
+        coords &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            ref={popoverRef}
+            onClick={(e) => e.stopPropagation()}
+            style={{ top: coords.top, left: coords.left }}
+            className="fixed w-80 sm:w-[350px] max-h-[calc(100vh-16px)] overflow-y-auto rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-white/[0.1] shadow-2xl dark:shadow-black/70 ring-1 ring-black/5 dark:ring-white/10 z-99999 p-4 text-left font-normal normal-case animate-in fade-in zoom-in-95 duration-100"
+          >
           {/* Popover Header */}
           <div className="flex items-center justify-between pb-3 border-b border-gray-100 dark:border-white/[0.06]">
             <div>
@@ -366,8 +402,9 @@ const ColumnDateFilterPopover: FC<ColumnDateFilterPopoverProps> = ({
               Apply
             </button>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
     </div>
   );
 };

@@ -1,5 +1,3 @@
-import ExcelJS from "exceljs";
-import * as XLSX from "xlsx";
 import type { ModifierMatrixFlatRow } from "@/types/modifier";
 
 export const EXCEL_COLUMNS = [
@@ -13,6 +11,7 @@ export const EXCEL_COLUMNS = [
 
 /** Download a pre-formatted sample Excel template for users to fill */
 export async function downloadModifierTemplate(): Promise<void> {
+  const ExcelJS = (await import("exceljs")).default;
   const workbook = new ExcelJS.Workbook();
   const ws = workbook.addWorksheet("Modifier Matrix");
 
@@ -95,6 +94,7 @@ export async function exportModifierMatrixToExcel(
     target_items: Array<{ itemcode: string; surcharge_price: number; is_active: boolean }>;
   }>
 ): Promise<void> {
+  const ExcelJS = (await import("exceljs")).default;
   const workbook = new ExcelJS.Workbook();
   const ws = workbook.addWorksheet("Modifier Matrix");
 
@@ -162,6 +162,7 @@ export async function exportModifierMatrixToExcel(
 
 /** Parse an uploaded Excel file into normalized ModifierMatrixFlatRow objects */
 export async function parseModifierExcel(file: File): Promise<ModifierMatrixFlatRow[]> {
+  const XLSX = await import("xlsx");
   const data = await file.arrayBuffer();
   const workbook = XLSX.read(data, { type: "array" });
   const firstSheetName = workbook.SheetNames[0];

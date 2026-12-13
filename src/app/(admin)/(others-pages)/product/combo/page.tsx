@@ -1,6 +1,12 @@
+import type { Metadata } from "next";
 import ComboTable from "@/components/(product)/combo/ComboTable";
 import { redirect } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+
+export const metadata: Metadata = {
+    title: "Combo Management | Promotions Request Management System",
+    description: "Manage all combo items from promotion requests.",
+};
 
 export default async function ComboPage() {
     const supabase = await createSupabaseServerClient();
@@ -8,7 +14,7 @@ export default async function ComboPage() {
     if (!user) redirect("/signin");
 
     return (
-        <div className="p-4 mx-auto max-w-screen-2xl md:p-6">
+        <div>
             <div className="mb-6">
                 <h2 className="text-2xl font-semibold text-gray-800 dark:text-white/90">
                     Combo Management

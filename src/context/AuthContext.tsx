@@ -28,20 +28,19 @@ const AuthContext = createContext<AuthContextType>({
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
     const [user, setUser] = useState<any>(null);
-    const [profile, setProfile] = useState<any>(() => {
-        // Hydrate cached profile immediately on client
-        if (typeof window !== "undefined") {
-            try {
-                const cached = localStorage.getItem(PROFILE_CACHE_KEY);
-                return cached ? JSON.parse(cached) : null;
-            } catch {
-                return null;
-            }
-        }
-        return null;
-    });
+    const [profile, setProfile] = useState<any>(null);
     const [authLoading, setAuthLoading] = useState(true);
     const [profileLoading, setProfileLoading] = useState(true);
+
+    // Hydrate cached profile on client after mount to prevent SSR hydration mismatch
+    useEffect(() => {
+        try {
+            const cached = localStorage.getItem(PROFILE_CACHE_KEY);
+            if (cached) {
+                setProfile(JSON.parse(cached));
+            }
+        } catch {}
+    }, []);
 
     const fetchProfile = async (userId: string, email: string) => {
         setProfileLoading(true);

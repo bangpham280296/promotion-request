@@ -83,9 +83,10 @@ const TableScopeFilters: FC<TableScopeFiltersProps> = ({
       {/* Dept dropdown — only visible when activeTab === "all" */}
       {activeTab === "all" && departments.length > 0 && (
         <select
+          aria-label="Filter by department"
           value={deptFilter ?? ""}
           onChange={onDeptFilter}
-          className="text-xs border border-gray-200 dark:border-white/[0.1] rounded-lg px-2.5 py-1.5 bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 focus:outline-none focus:ring-2 focus:ring-brand-500 cursor-pointer"
+          className="h-8 text-xs border border-gray-200 dark:border-white/[0.1] rounded-lg px-2.5 bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 focus:outline-none focus:ring-2 focus:ring-brand-500 cursor-pointer"
         >
           <option value="">All departments</option>
           {departments.map((d) => (
@@ -143,7 +144,9 @@ const TableScopeFilters: FC<TableScopeFiltersProps> = ({
                     : startDatePreset === "tomorrow"
                     ? "Starts tomorrow"
                     : startDatePreset === "actived"
-                    ? "Actived"
+                    ? "Active"
+                    : startDatePreset === "started"
+                    ? "Started"
                     : startDateFrom && startDateTo
                     ? `${startDateFrom} → ${startDateTo}`
                     : startDateFrom

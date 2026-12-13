@@ -13,7 +13,8 @@ import Pagination from "@/components/tables/Pagination";
 import Input from "@/components/form/input/InputField";
 import Select from "@/components/form/Select";
 import Button from "@/components/ui/button/Button";
-import { PencilIcon, ArrowUpIcon, ArrowDownIcon } from "@/icons";
+import { PencilIcon, PlusIcon, ArrowUpIcon, ArrowDownIcon } from "@/icons";
+import { RefreshCw } from "lucide-react";
 import { useAllItems, useCategories } from "@/hooks/useItems";
 import type { AllItem } from "@/hooks/useItems";
 import useProfile from "@/hooks/useProfile";
@@ -112,11 +113,13 @@ export default function ItemTable() {
                             onChange={handleCategoryFilter}
                         />
                     </div>
-                    <Button size="sm" onClick={handleOpenCreate}>
-                        + New Item
+                    <Button size="sm" onClick={handleOpenCreate} className="whitespace-nowrap shrink-0">
+                        <PlusIcon className="w-4 h-4" />
+                        New Item
                     </Button>
                     {isAdmin && (
-                        <Button variant="outline" size="sm" onClick={() => setShowSyncModal(true)}>
+                        <Button variant="outline" size="sm" onClick={() => setShowSyncModal(true)} className="whitespace-nowrap shrink-0">
+                            <RefreshCw className="w-4 h-4" />
                             Sync SQL
                         </Button>
                     )}
@@ -125,41 +128,42 @@ export default function ItemTable() {
                     </span>
                 </div>
 
-                <div className="max-w-full overflow-x-auto">
+                <div className="max-w-full max-h-[65vh] overflow-x-auto overflow-y-auto">
                     <Table>
-                        <TableHeader className="border-b border-gray-100 dark:border-white/[0.05]">
+                        <TableHeader className="sticky top-0 z-10 bg-white dark:bg-gray-900 border-b border-gray-100 dark:border-white/[0.05]">
                             <TableRow>
-                                <TableCell isHeader className="px-5 py-3 w-14 text-center font-medium text-gray-500 text-theme-xs dark:text-gray-400">
+                                <TableCell isHeader className="px-5 py-3 w-14 text-center font-medium text-gray-500 text-theme-xs dark:text-gray-400 whitespace-nowrap">
                                     No.
                                 </TableCell>
-                                <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400">
+                                <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400 whitespace-nowrap">
                                     <div className="flex items-center gap-1.5">
                                         Item Code
                                         <button
+                                            type="button"
                                             onClick={handleToggleSort}
-                                            className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
+                                            className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors cursor-pointer"
                                             title={sortAsc ? "Sort Z→A" : "Sort A→Z"}
                                         >
                                             {sortAsc ? <ArrowUpIcon /> : <ArrowDownIcon />}
                                         </button>
                                     </div>
                                 </TableCell>
-                                <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400">
+                                <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400 whitespace-nowrap">
                                     Item Name
                                 </TableCell>
-                                <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400">
+                                <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400 whitespace-nowrap">
                                     Category
                                 </TableCell>
-                                <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-end text-theme-xs dark:text-gray-400">
+                                <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-end text-theme-xs dark:text-gray-400 whitespace-nowrap">
                                     Price (VND)
                                 </TableCell>
-                                <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400">
+                                <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400 whitespace-nowrap">
                                     Status
                                 </TableCell>
-                                <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400">
+                                <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400 whitespace-nowrap">
                                     Item Picker
                                 </TableCell>
-                                <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400">
+                                <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400 whitespace-nowrap">
                                     Action
                                 </TableCell>
                             </TableRow>
@@ -240,15 +244,17 @@ export default function ItemTable() {
                                             />
                                         </TableCell>
                                         <TableCell className="px-5 py-3 text-start">
-                                            <div
-                                                className="relative inline-block group cursor-pointer"
+                                            <button
+                                                type="button"
+                                                aria-label="Edit item"
+                                                className="relative inline-flex items-center justify-center rounded-lg p-1.5 text-gray-500 hover:bg-gray-100 hover:text-gray-800 dark:text-gray-400 dark:hover:bg-white/[0.06] dark:hover:text-white transition-colors group cursor-pointer"
                                                 onClick={() => setEditingItem(item)}
                                             >
                                                 <PencilIcon />
-                                                <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 text-xs text-white bg-gray-800 dark:bg-gray-700 rounded whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-10">
+                                                <span className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 text-xs text-white bg-gray-800 dark:bg-gray-700 rounded whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-10">
                                                     Edit
-                                                </div>
-                                            </div>
+                                                </span>
+                                            </button>
                                         </TableCell>
                                     </TableRow>
                                 ))

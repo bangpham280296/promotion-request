@@ -85,23 +85,24 @@ const AppHeader: React.FC = () => {
 
           <Link href="/" className="lg:hidden">
             <Image
-              width={154}
-              height={32}
+              width={36}
+              height={36}
               className="dark:hidden"
-              src="./images/logo/kfc-logo.svg"
-              alt="Logo"
+              src="/images/logo/kfc-icon-2.svg"
+              alt="KFC Promotion Request"
             />
             <Image
-              width={154}
-              height={32}
+              width={36}
+              height={36}
               className="hidden dark:block"
-              src="./images/logo/kfc-logo.svg"
-              alt="Logo"
+              src="/images/logo/kfc-icon-2.svg"
+              alt="KFC Promotion Request"
             />
           </Link>
 
           <button
             onClick={toggleApplicationMenu}
+            aria-label="Toggle application menu"
             className="flex items-center justify-center w-10 h-10 text-gray-700 rounded-lg z-99999 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800 lg:hidden"
           >
             <svg

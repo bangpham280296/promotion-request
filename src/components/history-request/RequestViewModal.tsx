@@ -19,6 +19,7 @@ import { POSVerifyButton, POSVerifyStatusCell, POSVerifyDiffRow } from "@/compon
 import { formatCurrency } from "@/lib/utils/formatCurrency";
 import DescriptionCell from "@/components/common/DescriptionCell";
 import ProposalAttachmentCard from "@/components/common/ProposalAttachmentCard";
+import RequestStatusSwitch from "@/components/common/RequestStatusSwitch";
 
 const statusBadgeColor = (name: string): "success" | "warning" | "error" | "info" => {
     const n = name.toLowerCase();
@@ -337,38 +338,27 @@ export default function RequestViewModal({ isOpen, onClose, request, onSave, onD
                 className="max-w-[1200px] max-h-[90vh] flex flex-col p-0"
             >
                 {/* Fixed Header */}
-                <div className="flex-shrink-0 px-6 lg:px-8 pt-16 pb-4 border-b border-gray-100 dark:border-white/[0.07]">
-                    <div className="flex items-center justify-between mb-3 mt-3">
+                <div className="flex-shrink-0 px-6 pr-16 lg:px-8 lg:pr-20 pt-6 pb-4 border-b border-gray-100 dark:border-white/[0.07]">
+                    <div className="flex flex-wrap items-center justify-between mb-3 gap-3">
                         <span className="text-xs font-semibold uppercase tracking-widest text-brand-500 dark:text-brand-400">
                             {request.requestcode}
                         </span>
 
-                        <div>
-                            {isEditing && request.stt?.id === 1 ? (
-                                <div className="w-36">
-                                    <Select
-                                        options={STATUS_OPTIONS}
-                                        defaultValue="1"
-                                        onChange={(val) => setNewSttId(val === "2" ? 2 : null)}
-                                    />
-                                </div>
-                            ) : request.stt ? (
-                                <Badge color={statusBadgeColor(request.stt.name)}>
-                                    {request.stt.name.charAt(0).toUpperCase() + request.stt.name.slice(1)}
-                                </Badge>
-                            ) : (
-                                <span className="text-gray-400 text-sm">—</span>
-                            )}
+                        <div className="flex items-center gap-2.5">
+                            <RequestStatusSwitch
+                                value={newSttId ?? request.stt?.id}
+                                editable={isEditing && request.stt?.id === 1}
+                                onChange={(nextId) => setNewSttId(nextId === 2 ? 2 : null)}
+                            />
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={isEditing ? handleCancelEdit : handleEdit}
+                            >
+                                <PencilIcon />
+                                {isEditing ? "Cancel Edit" : "Edit"}
+                            </Button>
                         </div>
-
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={isEditing ? handleCancelEdit : handleEdit}
-                        >
-                            <PencilIcon />
-                            {isEditing ? "Cancel Edit" : "Edit"}
-                        </Button>
                     </div>
                     <Input
                         type="text"

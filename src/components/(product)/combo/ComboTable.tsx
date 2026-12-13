@@ -358,11 +358,11 @@ export default function ComboTable() {
         )}
 
         {/* Table */}
-        <div className="max-w-full overflow-x-auto">
+        <div className="max-w-full max-h-[65vh] overflow-x-auto overflow-y-auto">
           <Table>
-            <TableHeader className="border-b border-gray-100 dark:border-white/[0.05]">
+            <TableHeader className="sticky top-0 z-10 bg-white dark:bg-gray-900 border-b border-gray-100 dark:border-white/[0.05]">
               <TableRow>
-                <TableCell isHeader className="px-5 py-3 w-12 text-center font-medium text-gray-500 text-theme-xs dark:text-gray-400">
+                <TableCell isHeader className="px-5 py-3 w-12 text-center font-medium text-gray-500 text-theme-xs dark:text-gray-400 whitespace-nowrap">
                   No.
                 </TableCell>
                 <th className={sortableThClass} onClick={() => handleSort("itemcode")}>
@@ -380,13 +380,13 @@ export default function ComboTable() {
                 <th className={sortableThClass} onClick={() => handleSort("enddate")}>
                   End Date <SortIndicator field="enddate" />
                 </th>
-                <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-theme-xs dark:text-gray-400">
+                <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-theme-xs dark:text-gray-400 whitespace-nowrap">
                   Status
                 </TableCell>
-                <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-theme-xs dark:text-gray-400">
+                <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-theme-xs dark:text-gray-400 whitespace-nowrap">
                   Request Code
                 </TableCell>
-                <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-theme-xs dark:text-gray-400">
+                <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-theme-xs dark:text-gray-400 whitespace-nowrap">
                   Req Status
                 </TableCell>
                 {hasVerify && (
@@ -471,24 +471,26 @@ export default function ComboTable() {
                         <TableCell className="px-5 py-3 text-gray-700 text-theme-sm dark:text-gray-300">
                           {combo.itemname}
                         </TableCell>
-                        <TableCell className="px-5 py-3 text-end text-gray-700 text-theme-sm dark:text-gray-300">
+                        <TableCell className="px-5 py-3 text-end text-gray-700 text-theme-sm dark:text-gray-300 whitespace-nowrap">
                           {combo.price != null ? combo.price.toLocaleString("vi-VN") : "—"}
                         </TableCell>
-                        <TableCell className="px-5 py-3 text-gray-500 text-theme-sm dark:text-gray-400">
+                        <TableCell className="px-5 py-3 text-gray-500 text-theme-sm dark:text-gray-400 whitespace-nowrap">
                           {formatDate(combo.startdate)}
                         </TableCell>
-                        <TableCell className="px-5 py-3 text-gray-500 text-theme-sm dark:text-gray-400">
+                        <TableCell className="px-5 py-3 text-gray-500 text-theme-sm dark:text-gray-400 whitespace-nowrap">
                           {formatDate(combo.enddate)}
                         </TableCell>
-                        <TableCell className="px-5 py-3">
+                        <TableCell className="px-5 py-3 whitespace-nowrap">
                           <Badge color={dateStatus.color} size="sm">{dateStatus.label}</Badge>
                         </TableCell>
-                        <TableCell className="px-5 py-3 font-mono text-gray-500 text-theme-sm dark:text-gray-400">
+                        <TableCell className="px-5 py-3 font-mono text-gray-500 text-theme-sm dark:text-gray-400 whitespace-nowrap">
                           {combo.requests?.requestcode ?? "—"}
                         </TableCell>
-                        <TableCell className="px-5 py-3">
+                        <TableCell className="px-5 py-3 whitespace-nowrap">
                           {reqStatus ? (
-                            <Badge color={reqStatusColor} size="sm">{reqStatus}</Badge>
+                            <Badge color={reqStatusColor} size="sm">
+                              {reqStatus.charAt(0).toUpperCase() + reqStatus.slice(1)}
+                            </Badge>
                           ) : (
                             <span className="text-gray-400 text-theme-sm">—</span>
                           )}

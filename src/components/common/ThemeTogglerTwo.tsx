@@ -6,8 +6,11 @@ export default function ThemeTogglerTwo() {
   const { toggleTheme } = useTheme();
   return (
     <button
+      type="button"
       onClick={toggleTheme}
-      className="inline-flex size-14 items-center justify-center rounded-full bg-brand-500 text-white transition-colors hover:bg-brand-600"
+      aria-label="Toggle color theme"
+      title="Toggle color theme"
+      className="inline-flex size-12 sm:size-14 items-center justify-center rounded-full bg-brand-500 text-white shadow-lg transition-colors hover:bg-brand-600 cursor-pointer"
     >
       <svg
         className="hidden dark:block"

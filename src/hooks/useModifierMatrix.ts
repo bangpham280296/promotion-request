@@ -107,6 +107,7 @@ export function useModifierMatrix() {
           group_id,
           item_id,
           surcharge_price,
+          upsell,
           is_active,
           sort_order,
           created_at,
@@ -258,7 +259,7 @@ export function useModifierMatrix() {
   };
 
   // Add Target Item
-  const addTargetItem = async (groupId: number, itemId: number, surcharge: number) => {
+  const addTargetItem = async (groupId: number, itemId: number, surcharge: number, upsell: number = 0) => {
     try {
       const nextSortOrder =
         targetItems.length > 0
@@ -269,6 +270,7 @@ export function useModifierMatrix() {
         group_id: groupId,
         item_id: itemId,
         surcharge_price: surcharge,
+        upsell,
         sort_order: nextSortOrder,
         is_active: true,
       });
@@ -329,6 +331,26 @@ export function useModifierMatrix() {
     }
   };
 
+  // Toggle Target Item Upsell (0 <-> 1)
+  const toggleTargetItemUpsell = async (rowId: number, upsell: number) => {
+    if (!selectedGroup) return;
+    try {
+      const { error } = await supabase
+        .from("modifier_group_items")
+        .update({ upsell })
+        .eq("id", rowId);
+
+      if (error) throw error;
+      setTargetItems((prev) =>
+        prev.map((item) => (item.id === rowId ? { ...item, upsell } : item))
+      );
+      toast.success(upsell === 1 ? "Marked as Upsell" : "Set to Standard");
+    } catch (err: any) {
+      toast.error(err.message || "Failed to toggle upsell");
+      throw err;
+    }
+  };
+
   // Remove Target Item
   const removeTargetItem = async (rowId: number) => {
     if (!selectedGroup) return;
@@ -366,6 +388,7 @@ export function useModifierMatrix() {
     addTargetItem,
     updateTargetItemSurcharge,
     toggleTargetItemActive,
+    toggleTargetItemUpsell,
     removeTargetItem,
   };
 }

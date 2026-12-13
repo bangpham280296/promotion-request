@@ -1,4 +1,4 @@
-import Calendar from "@/components/calendar/Calendar";
+import CalendarClient from "@/components/calendar/CalendarClient";
 import PageBreadcrumb from "@/components/common/PageBreadCrumb";
 import { Metadata } from "next";
 import React from "react";
@@ -19,7 +19,7 @@ export default async function page() {
   return (
     <div>
       {/* <PageBreadcrumb pageTitle="Calendar" /> */}
-      <Calendar />
+      <CalendarClient />
     </div>
   );
 }

@@ -27,6 +27,7 @@ export interface ModifierGroupItem {
   group_id: number;
   item_id: number;
   surcharge_price: number;
+  upsell: number; // 0: Standard, 1: Upsell
   is_active: boolean;
   sort_order: number;
   created_at: string;

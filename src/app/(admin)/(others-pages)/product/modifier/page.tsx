@@ -10,9 +10,5 @@ export default async function ModifierPage() {
 
   if (!user) redirect("/signin");
 
-  return (
-    <div className="p-4 mx-auto max-w-screen-2xl md:p-6">
-      <ModifierMatrixContainer />
-    </div>
-  );
+  return <ModifierMatrixContainer />;
 }

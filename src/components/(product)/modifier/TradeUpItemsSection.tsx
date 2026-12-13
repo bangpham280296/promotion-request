@@ -4,6 +4,7 @@ import { useState } from "react";
 import Button from "@/components/ui/button/Button";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { PlusIcon, TrashBinIcon } from "@/icons";
+import { TrendingUp } from "lucide-react";
 import InlineSurchargeEdit from "./InlineSurchargeEdit";
 import type { ModifierGroupItem } from "@/types/modifier";
 
@@ -12,6 +13,7 @@ type Props = {
   onOpenAdd: () => void;
   onUpdateSurcharge: (id: number, surcharge: number) => Promise<void>;
   onToggleActive: (id: number, isActive: boolean) => Promise<void>;
+  onToggleUpsell: (id: number, upsell: number) => Promise<void>;
   onRemove: (id: number) => Promise<void>;
   loading: boolean;
 };
@@ -21,10 +23,21 @@ export default function TradeUpItemsSection({
   onOpenAdd,
   onUpdateSurcharge,
   onToggleActive,
+  onToggleUpsell,
   onRemove,
   loading,
 }: Props) {
   const [removingId, setRemovingId] = useState<number | null>(null);
+  const [togglingUpsellId, setTogglingUpsellId] = useState<number | null>(null);
+
+  const handleToggleUpsell = async (id: number, nextUpsell: number) => {
+    setTogglingUpsellId(id);
+    try {
+      await onToggleUpsell(id, nextUpsell);
+    } finally {
+      setTogglingUpsellId(null);
+    }
+  };
 
   const handleRemove = async (id: number) => {
     setRemovingId(id);
@@ -46,7 +59,7 @@ export default function TradeUpItemsSection({
             Replacement options and additional prices for customers choosing this modifier ({targetItems.length})
           </p>
         </div>
-        <Button size="sm" onClick={onOpenAdd} className="h-8 gap-1 text-xs">
+        <Button size="sm" onClick={onOpenAdd} className="h-8 gap-1.5 text-xs whitespace-nowrap shrink-0">
           <PlusIcon className="w-3.5 h-3.5" />
           Add Trade-Up Item
         </Button>
@@ -62,35 +75,39 @@ export default function TradeUpItemsSection({
           <button
             type="button"
             onClick={onOpenAdd}
-            className="mt-1 text-xs font-medium text-brand-600 hover:underline dark:text-brand-400"
+            className="mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-brand-600 hover:underline dark:text-brand-400 cursor-pointer"
           >
-            + Add first trade-up item
+            <PlusIcon className="w-3.5 h-3.5" />
+            Add first trade-up item
           </button>
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-gray-200 dark:border-white/[0.05]">
+        <div className="max-h-[420px] overflow-x-auto overflow-y-auto rounded-lg border border-gray-200 dark:border-white/[0.05]">
           <Table>
-            <TableHeader>
-              <TableRow className="border-b border-gray-100 bg-gray-50/75 dark:border-white/[0.05] dark:bg-white/[0.02]">
-                <TableCell isHeader className="px-3 py-2.5 text-center text-xs font-semibold text-gray-500 dark:text-gray-400 w-12">
+            <TableHeader className="sticky top-0 z-10 bg-gray-50 dark:bg-gray-900">
+              <TableRow className="border-b border-gray-100 dark:border-white/[0.05]">
+                <TableCell isHeader className="px-3 py-2.5 text-center text-xs font-semibold text-gray-500 dark:text-gray-400 w-12 whitespace-nowrap">
                   #
                 </TableCell>
-                <TableCell isHeader className="px-3 py-2.5 text-xs font-semibold text-gray-500 dark:text-gray-400 w-28">
+                <TableCell isHeader className="px-3 py-2.5 text-xs font-semibold text-gray-500 dark:text-gray-400 w-28 whitespace-nowrap">
                   Item Code
                 </TableCell>
-                <TableCell isHeader className="px-3 py-2.5 text-xs font-semibold text-gray-500 dark:text-gray-400">
+                <TableCell isHeader className="px-3 py-2.5 text-xs font-semibold text-gray-500 dark:text-gray-400 whitespace-nowrap">
                   Target Product Name
                 </TableCell>
-                <TableCell isHeader className="px-3 py-2.5 text-right text-xs font-semibold text-gray-500 dark:text-gray-400 w-36">
+                <TableCell isHeader className="px-3 py-2.5 text-right text-xs font-semibold text-gray-500 dark:text-gray-400 w-36 whitespace-nowrap">
                   Catalog Price
                 </TableCell>
-                <TableCell isHeader className="px-3 py-2.5 text-right text-xs font-semibold text-gray-500 dark:text-gray-400 w-44">
+                <TableCell isHeader className="px-3 py-2.5 text-right text-xs font-semibold text-gray-500 dark:text-gray-400 w-44 whitespace-nowrap">
                   Surcharge Price
                 </TableCell>
-                <TableCell isHeader className="px-3 py-2.5 text-center text-xs font-semibold text-gray-500 dark:text-gray-400 w-24">
+                <TableCell isHeader className="px-3 py-2.5 text-center text-xs font-semibold text-gray-500 dark:text-gray-400 w-28 whitespace-nowrap">
+                  Upsell
+                </TableCell>
+                <TableCell isHeader className="px-3 py-2.5 text-center text-xs font-semibold text-gray-500 dark:text-gray-400 w-24 whitespace-nowrap">
                   Status
                 </TableCell>
-                <TableCell isHeader className="px-3 py-2.5 text-center text-xs font-semibold text-gray-500 dark:text-gray-400 w-16">
+                <TableCell isHeader className="px-3 py-2.5 text-center text-xs font-semibold text-gray-500 dark:text-gray-400 w-16 whitespace-nowrap">
                   Action
                 </TableCell>
               </TableRow>
@@ -123,7 +140,7 @@ export default function TradeUpItemsSection({
                       )}
                     </TableCell>
 
-                    <TableCell className="px-3 py-2 text-right text-xs text-gray-500 dark:text-gray-400">
+                    <TableCell className="px-3 py-2 text-right text-xs text-gray-500 dark:text-gray-400 whitespace-nowrap">
                       {item?.price != null ? `${item.price.toLocaleString("vi-VN")} ₫` : "—"}
                     </TableCell>
 
@@ -134,6 +151,24 @@ export default function TradeUpItemsSection({
                           onSave={(newSurcharge) => onUpdateSurcharge(ti.id, newSurcharge)}
                         />
                       </div>
+                    </TableCell>
+
+                    <TableCell className="px-3 py-2 text-center whitespace-nowrap">
+                      <button
+                        type="button"
+                        aria-pressed={ti.upsell === 1}
+                        disabled={togglingUpsellId === ti.id}
+                        onClick={() => handleToggleUpsell(ti.id, ti.upsell === 1 ? 0 : 1)}
+                        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium transition-all cursor-pointer disabled:opacity-60 ${
+                          ti.upsell === 1
+                            ? "bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-500/30 hover:bg-amber-100 dark:bg-amber-500/15 dark:text-amber-300 dark:hover:bg-amber-500/25"
+                            : "bg-gray-100 text-gray-500 hover:bg-gray-200 dark:bg-white/[0.05] dark:text-gray-400 dark:hover:bg-white/[0.08]"
+                        }`}
+                        title={ti.upsell === 1 ? "Upsell enabled — click to set Standard" : "Standard — click to mark as Upsell"}
+                      >
+                        {ti.upsell === 1 && <TrendingUp className="w-3 h-3 shrink-0" />}
+                        {ti.upsell === 1 ? "Upsell" : "Standard"}
+                      </button>
                     </TableCell>
 
                     <TableCell className="px-3 py-2 text-center">

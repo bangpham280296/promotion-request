@@ -244,23 +244,23 @@ export default function EmailRecipientsTable() {
 
       {/* Table Container */}
       <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-white/[0.05] dark:bg-white/[0.03]">
-        <div className="max-w-full overflow-x-auto">
+        <div className="max-w-full max-h-[65vh] overflow-x-auto overflow-y-auto">
           <Table>
-            <TableHeader className="border-b border-gray-100 dark:border-white/[0.05] bg-gray-50/50 dark:bg-white/[0.02]">
+            <TableHeader className="sticky top-0 z-10 border-b border-gray-100 dark:border-white/[0.05] bg-gray-50 dark:bg-gray-900">
               <TableRow>
-                <TableCell isHeader className="px-5 py-3.5 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                <TableCell isHeader className="px-5 py-3.5 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider whitespace-nowrap">
                   Email Address
                 </TableCell>
-                <TableCell isHeader className="px-5 py-3.5 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                <TableCell isHeader className="px-5 py-3.5 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider whitespace-nowrap">
                   Name / Note
                 </TableCell>
-                <TableCell isHeader className="px-5 py-3.5 text-center text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                <TableCell isHeader className="px-5 py-3.5 text-center text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider whitespace-nowrap">
                   Type
                 </TableCell>
-                <TableCell isHeader className="px-5 py-3.5 text-center text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                <TableCell isHeader className="px-5 py-3.5 text-center text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider whitespace-nowrap">
                   Status
                 </TableCell>
-                <TableCell isHeader className="px-5 py-3.5 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                <TableCell isHeader className="px-5 py-3.5 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider whitespace-nowrap">
                   Actions
                 </TableCell>
               </TableRow>
@@ -300,10 +300,12 @@ export default function EmailRecipientsTable() {
                       <MailIcon className="w-8 h-8 text-gray-300 dark:text-gray-600" />
                       <p>No email recipients configured yet.</p>
                       <button
+                        type="button"
                         onClick={handleOpenAddModal}
-                        className="text-xs text-brand-500 hover:underline font-medium mt-1 cursor-pointer"
+                        className="inline-flex items-center gap-1 text-xs text-brand-500 hover:underline font-medium mt-1 cursor-pointer"
                       >
-                        + Add your first recipient
+                        <PlusIcon className="w-3.5 h-3.5" />
+                        Add your first recipient
                       </button>
                     </div>
                   </TableCell>

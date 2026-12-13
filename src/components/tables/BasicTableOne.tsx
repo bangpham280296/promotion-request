@@ -159,7 +159,9 @@ export default function BasicTableOne() {
       } else if (params.startDatePreset === "tomorrow") {
         query = query.eq("startdate", tomorrow);
       } else if (params.startDatePreset === "actived") {
-        query = query.lte("startdate", today);
+        query = query.lte("startdate", today).gt("enddate", today).eq("stt", 1);
+      } else if (params.startDatePreset === "started") {
+        query = query.lte("startdate", today).or(`enddate.lte.${today},stt.eq.2`);
       }
     } else {
       if (params.startDateFrom) {
@@ -526,10 +528,10 @@ export default function BasicTableOne() {
 
       <div className="rounded-xl border border-gray-200 bg-white dark:border-white/[0.05] dark:bg-white/[0.03]">
         {/* Table */}
-        <div className="max-w-full overflow-x-auto">
-          <div className="min-w-[1102px] min-h-[600px] flex flex-col justify-between">
+        <div className="max-w-full max-h-[65vh] overflow-x-auto overflow-y-auto">
+          <div className="min-w-[880px] min-h-[600px] flex flex-col justify-between">
             <Table>
-              <TableHeader className="relative z-30 border-b border-gray-100 dark:border-white/[0.05]">
+              <TableHeader className="sticky top-0 z-30 bg-white dark:bg-gray-900 border-b border-gray-100 dark:border-white/[0.05]">
                 <TableRow>
                   <TableCell
                     isHeader
@@ -703,14 +705,28 @@ export default function BasicTableOne() {
                               {req.department?.deptname}
                             </span>
                           </TableCell>
-                          <TableCell className="px-5 py-3 text-start">
-                            <span className="block text-gray-500 text-theme-xs dark:text-gray-400">{req.startdate}</span>
-                            <Badge color={startDays > 1 ? "success" : startDays === 1 ? "warning" : "error"}>
-                              {startDays > 1 ? `Starts in ${startDays} days` : startDays === 1 ? "Starts tomorrow" : "Actived"}
+                          <TableCell className="px-5 py-3 text-start whitespace-nowrap">
+                            <span className="block text-gray-500 text-theme-xs dark:text-gray-400 mb-1">{req.startdate}</span>
+                            <Badge color={
+                              startDays > 1
+                                ? "success"
+                                : startDays === 1
+                                  ? "warning"
+                                  : endDays <= 0 || req.stt?.name?.toLowerCase() === "inactive"
+                                    ? "error"
+                                    : "info"
+                            }>
+                              {startDays > 1
+                                ? `Starts in ${startDays} days`
+                                : startDays === 1
+                                  ? "Starts tomorrow"
+                                  : endDays <= 0 || req.stt?.name?.toLowerCase() === "inactive"
+                                    ? "Started"
+                                    : "Active"}
                             </Badge>
                           </TableCell>
-                          <TableCell className="px-5 py-3 text-start">
-                            <span className="block text-gray-500 text-theme-xs dark:text-gray-400">{req.enddate}</span>
+                          <TableCell className="px-5 py-3 text-start whitespace-nowrap">
+                            <span className="block text-gray-500 text-theme-xs dark:text-gray-400 mb-1">{req.enddate}</span>
                             <Badge color={endDays > 1 ? "success" : endDays === 1 ? "warning" : "error"}>
                               {endDays > 1 ? `Ends in ${endDays} days` : endDays === 1 ? "Ends tomorrow" : "Ended"}
                             </Badge>
@@ -726,15 +742,17 @@ export default function BasicTableOne() {
                           </TableCell>
                           {isAdmin && (
                             <TableCell className="px-5 py-3 text-start">
-                              <div
-                                className="relative inline-block group cursor-pointer"
+                              <button
+                                type="button"
+                                aria-label="View request detail"
+                                className="relative inline-flex items-center justify-center rounded-lg p-1.5 text-gray-500 hover:bg-gray-100 hover:text-gray-800 dark:text-gray-400 dark:hover:bg-white/[0.06] dark:hover:text-white transition-colors group cursor-pointer"
                                 onClick={() => handleViewDetail(req)}
                               >
                                 <EyeIcon />
-                                <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 text-xs text-white bg-gray-800 dark:bg-gray-700 rounded whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-10">
+                                <span className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 text-xs text-white bg-gray-800 dark:bg-gray-700 rounded whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-10">
                                   View detail
-                                </div>
-                              </div>
+                                </span>
+                              </button>
                             </TableCell>
                           )}
                         </TableRow>

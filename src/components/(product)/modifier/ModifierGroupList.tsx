@@ -5,7 +5,7 @@ import Input from "@/components/form/input/InputField";
 import Select from "@/components/form/Select";
 import Badge from "@/components/ui/badge/Badge";
 import Button from "@/components/ui/button/Button";
-import { PencilIcon, TrashBinIcon, PlusIcon } from "@/icons";
+import { Pencil, Trash2 } from "lucide-react";
 import type { ModifierGroupSummary } from "@/types/modifier";
 
 type Props = {
@@ -24,6 +24,12 @@ const STATUS_FILTERS = [
   { value: "0", label: "Inactive" },
 ];
 
+/** Dynamically extract trailing parenthesized channel/scope tag (e.g. "Instore", "ECOM", "Phu Quoc") */
+function extractGroupChannel(groupName: string): string | null {
+  const match = groupName.match(/\(([^()]+)\)\s*$/);
+  return match ? match[1].trim() : null;
+}
+
 export default function ModifierGroupList({
   groups,
   selectedGroup,
@@ -35,7 +41,19 @@ export default function ModifierGroupList({
 }: Props) {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [channelFilter, setChannelFilter] = useState<string>("all");
   const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
+
+  const availableChannels = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const g of groups) {
+      const ch = extractGroupChannel(g.group_name);
+      if (ch) {
+        counts.set(ch, (counts.get(ch) ?? 0) + 1);
+      }
+    }
+    return Array.from(counts.entries()).map(([name, count]) => ({ name, count }));
+  }, [groups]);
 
   const filteredGroups = useMemo(() => {
     return groups.filter((g) => {
@@ -47,9 +65,13 @@ export default function ModifierGroupList({
       const matchStatus =
         statusFilter === "all" || String(g.status) === statusFilter;
 
-      return matchSearch && matchStatus;
+      const ch = extractGroupChannel(g.group_name);
+      const matchChannel =
+        channelFilter === "all" || (ch !== null && ch.toLowerCase() === channelFilter.toLowerCase());
+
+      return matchSearch && matchStatus && matchChannel;
     });
-  }, [groups, search, statusFilter]);
+  }, [groups, search, statusFilter, channelFilter]);
 
   return (
     <div className="flex flex-col h-full rounded-2xl border border-gray-200 bg-white dark:border-white/[0.08] dark:bg-gray-900 shadow-sm overflow-hidden">
@@ -64,31 +86,64 @@ export default function ModifierGroupList({
               {groups.length} {groups.length === 1 ? "group" : "groups"} configured
             </p>
           </div>
-          <Button size="sm" onClick={onOpenCreate} className="h-8 gap-1 text-xs">
-            <PlusIcon className="w-3.5 h-3.5" />
-            New Group
-          </Button>
         </div>
 
         {/* Search & Filter */}
-        <div className="grid grid-cols-5 gap-2">
-          <div className="col-span-3">
+        <div className="flex flex-col sm:flex-row gap-2">
+          <div className="flex-1 min-w-0">
             <Input
               type="text"
               placeholder="Search groups..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="h-9 text-xs"
+              className="h-10 text-xs"
             />
           </div>
-          <div className="col-span-2">
+          <div className="w-full sm:w-[125px] shrink-0">
             <Select
               options={STATUS_FILTERS}
               defaultValue="all"
               onChange={(val) => setStatusFilter(val)}
+              className="[&>button]:h-10 [&>button]:py-2 [&>button]:text-xs"
             />
           </div>
         </div>
+
+        {/* Dynamic Group / Channel Filter Chips (auto-derived from group names, zero hard-coding) */}
+        {availableChannels.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by group channel">
+            <button
+              type="button"
+              onClick={() => setChannelFilter("all")}
+              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+                channelFilter === "all"
+                  ? "bg-brand-500 text-white shadow-xs"
+                  : "bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-white/[0.06] dark:text-gray-300 dark:hover:bg-white/[0.1]"
+              }`}
+            >
+              <span>All</span>
+              <span className="opacity-75">({groups.length})</span>
+            </button>
+            {availableChannels.map((ch) => {
+              const isActive = channelFilter.toLowerCase() === ch.name.toLowerCase();
+              return (
+                <button
+                  key={ch.name}
+                  type="button"
+                  onClick={() => setChannelFilter(isActive ? "all" : ch.name)}
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                    isActive
+                      ? "bg-brand-500 text-white shadow-xs"
+                      : "bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-white/[0.06] dark:text-gray-300 dark:hover:bg-white/[0.1]"
+                  }`}
+                >
+                  <span>{ch.name}</span>
+                  <span className="opacity-75">({ch.count})</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* List content */}
@@ -115,7 +170,7 @@ export default function ModifierGroupList({
         ) : filteredGroups.length === 0 ? (
 
           <div className="py-12 text-center text-xs text-gray-400">
-            {search || statusFilter !== "all"
+            {search || statusFilter !== "all" || channelFilter !== "all"
               ? "No modifier groups match your filter."
               : "No modifier groups yet. Click 'New Group' to start."}
           </div>
@@ -136,23 +191,15 @@ export default function ModifierGroupList({
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2">
-                      <h4
-                        className={`text-sm font-semibold truncate ${
-                          isSelected
-                            ? "text-brand-700 dark:text-brand-300"
-                            : "text-gray-800 dark:text-white/90"
-                        }`}
-                      >
-                        {g.group_name}
-                      </h4>
-                      <Badge
-                        size="sm"
-                        color={g.status === 1 ? "success" : "light"}
-                      >
-                        {g.status === 1 ? "Active" : "Inactive"}
-                      </Badge>
-                    </div>
+                    <h4
+                      className={`text-sm font-semibold leading-snug line-clamp-2 ${
+                        isSelected
+                          ? "text-brand-700 dark:text-brand-300"
+                          : "text-gray-800 dark:text-white/90"
+                      }`}
+                    >
+                      {g.group_name}
+                    </h4>
 
                     {g.description && (
                       <p className="mt-1 text-xs text-gray-500 dark:text-gray-400 line-clamp-1">
@@ -160,12 +207,17 @@ export default function ModifierGroupList({
                       </p>
                     )}
 
-                    <div className="mt-2.5 flex items-center gap-2 text-[11px] text-gray-400">
-                      <span className="rounded bg-gray-200/60 px-1.5 py-0.5 font-medium dark:bg-white/[0.06] text-gray-600 dark:text-gray-300">
-                        {g.base_item_count} Base Items
+                    <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11px] text-gray-400">
+                      <Badge
+                        size="sm"
+                        color={g.status === 1 ? "success" : "light"}
+                      >
+                        {g.status === 1 ? "Active" : "Inactive"}
+                      </Badge>
+                      <span className="whitespace-nowrap rounded bg-gray-200/60 px-1.5 py-0.5 font-medium dark:bg-white/[0.06] text-gray-600 dark:text-gray-300">
+                        {g.base_item_count} {g.base_item_count === 1 ? "Base Item" : "Base Items"}
                       </span>
-                      <span>•</span>
-                      <span className="rounded bg-gray-200/60 px-1.5 py-0.5 font-medium dark:bg-white/[0.06] text-gray-600 dark:text-gray-300">
+                      <span className="whitespace-nowrap rounded bg-gray-200/60 px-1.5 py-0.5 font-medium dark:bg-white/[0.06] text-gray-600 dark:text-gray-300">
                         {g.target_item_count} Trade-Up
                       </span>
                     </div>
@@ -173,16 +225,17 @@ export default function ModifierGroupList({
 
                   {/* Actions */}
                   <div
-                    className="flex items-center gap-1 opacity-80 group-hover:opacity-100"
+                    className="flex items-center gap-1 shrink-0"
                     onClick={(e) => e.stopPropagation()}
                   >
                     <button
                       type="button"
                       title="Edit group"
+                      aria-label="Edit group"
                       onClick={() => onOpenEdit(g)}
-                      className="rounded p-1 text-gray-400 hover:bg-gray-200 hover:text-gray-700 dark:hover:bg-white/[0.1] dark:hover:text-white"
+                      className="inline-flex h-7 w-7 items-center justify-center rounded-md text-gray-500 hover:bg-gray-200 hover:text-gray-800 dark:text-gray-400 dark:hover:bg-white/[0.1] dark:hover:text-white transition-colors cursor-pointer"
                     >
-                      <PencilIcon className="w-3.5 h-3.5" />
+                      <Pencil className="w-3.5 h-3.5" />
                     </button>
 
                     {isConfirmingDelete ? (
@@ -209,10 +262,11 @@ export default function ModifierGroupList({
                       <button
                         type="button"
                         title="Delete group"
+                        aria-label="Delete group"
                         onClick={() => setDeleteConfirmId(g.id)}
-                        className="rounded p-1 text-gray-400 hover:bg-error-50 hover:text-error-500 dark:hover:bg-error-500/10"
+                        className="inline-flex h-7 w-7 items-center justify-center rounded-md text-gray-500 hover:bg-error-50 hover:text-error-500 dark:text-gray-400 dark:hover:bg-error-500/10 transition-colors cursor-pointer"
                       >
-                        <TrashBinIcon className="w-3.5 h-3.5" />
+                        <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     )}
                   </div>

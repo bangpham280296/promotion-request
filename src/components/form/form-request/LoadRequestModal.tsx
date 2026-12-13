@@ -248,12 +248,12 @@ export default function LoadRequestModal({ isOpen, existingRows, onAppend, onRep
     const canCopy = selectedReqid !== null && !loadingDetail && selectedDetails.length > 0;
 
     return (
-        <div className="fixed inset-0 z-[9999] flex items-start justify-center px-4 pt-[68px] pb-4 lg:pt-[80px]">
+        <div className="fixed inset-0 z-99999 flex items-center justify-center p-4">
             {/* Backdrop */}
-            <div className="absolute inset-0 bg-black/50" onClick={onClose} />
+            <div className="fixed inset-0 bg-gray-900/50 backdrop-blur-[4px]" onClick={onClose} />
 
             {/* Modal */}
-            <div className="relative bg-white dark:bg-gray-900 rounded-xl shadow-2xl flex flex-col w-full max-w-6xl h-[calc(100vh-84px)] lg:h-[calc(100vh-96px)]">
+            <div className="relative bg-white dark:bg-gray-900 rounded-xl shadow-2xl flex flex-col w-full max-w-6xl h-[calc(100vh-48px)]">
 
                 {/* Header */}
                 <div className="px-5 pt-4 pb-3 border-b border-gray-100 dark:border-white/[0.05] shrink-0 space-y-3">

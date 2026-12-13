@@ -1,4 +1,4 @@
-import ExcelJS from "exceljs";
+import type ExcelJS from "exceljs";
 import { formatComboForExcel } from "@/lib/utils/comboParser";
 
 const DATA_START_ROW = 11; // 1-indexed in ExcelJS
@@ -142,6 +142,7 @@ const applyStyle = (worksheet: ExcelJS.Worksheet, dataRowCount: number) => {
 };
 
 export async function exportRequestToExcel(request: any, details: any[]): Promise<void> {
+    const ExcelJS = (await import("exceljs")).default;
     const workbook = new ExcelJS.Workbook();
     const ws = workbook.addWorksheet("Request");
 

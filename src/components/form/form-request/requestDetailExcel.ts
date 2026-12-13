@@ -1,4 +1,4 @@
-import * as XLSX from "xlsx";
+import type * as XLSXType from "xlsx";
 import { toast } from "sonner";
 import { toDBDescription } from "./ComboDescriptionTable";
 import type { DiscountMetadata } from "@/types/discount-metadata";
@@ -19,14 +19,18 @@ export type Row = {
     metadata?: DiscountMetadata | null; // Discount only — Voucherify campaign metadata
 };
 
-export function parseDateCell(val: unknown): string {
+export function parseDateCell(val: unknown, xlsxMod?: typeof XLSXType): string {
     if (!val) return "";
     if (typeof val === "number") {
-        const date = XLSX.SSF.parse_date_code(val);
-        if (!date) return "";
-        const mm = String(date.m).padStart(2, "0");
-        const dd = String(date.d).padStart(2, "0");
-        return `${date.y}-${mm}-${dd}`;
+        if (xlsxMod?.SSF?.parse_date_code) {
+            const date = xlsxMod.SSF.parse_date_code(val);
+            if (!date) return "";
+            const mm = String(date.m).padStart(2, "0");
+            const dd = String(date.d).padStart(2, "0");
+            return `${date.y}-${mm}-${dd}`;
+        }
+        const utc = new Date(Math.round((val - 25569) * 86400 * 1000));
+        return isNaN(utc.getTime()) ? "" : utc.toISOString().slice(0, 10);
     }
     const s = String(val).trim();
     const dmy = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
@@ -35,7 +39,8 @@ export function parseDateCell(val: unknown): string {
     return "";
 }
 
-export function downloadTemplate(): void {
+export async function downloadTemplate(): Promise<void> {
+    const XLSX = await import("xlsx");
     const wb = XLSX.utils.book_new();
 
     // Sheet 1 — Data
@@ -81,8 +86,9 @@ export function importFromExcel(
     onChange: (rows: Row[]) => void
 ): void {
     const reader = new FileReader();
-    reader.onload = (evt) => {
+    reader.onload = async (evt) => {
         try {
+            const XLSX = await import("xlsx");
             const wb = XLSX.read(evt.target?.result, { type: "array" });
             const ws = wb.Sheets[wb.SheetNames[0]];
             const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(ws, { defval: "" });
@@ -126,8 +132,8 @@ export function importFromExcel(
                     servicetype: String(r["Service Type"] ?? "").trim(),
                     discount,
                     price,
-                    startdate: parseDateCell(r["Start Date"]),
-                    enddate: parseDateCell(r["End Date"]),
+                    startdate: parseDateCell(r["Start Date"], XLSX),
+                    enddate: parseDateCell(r["End Date"], XLSX),
                     notes: String(r["Notes"] ?? "").trim(),
                     itemtype,
                 });

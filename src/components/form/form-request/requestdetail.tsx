@@ -10,7 +10,8 @@ import {
 } from "@/components/ui/table";
 import Button from "@/components/ui/button/Button";
 import { useModal } from "@/hooks/useModal";
-import { CopyIcon, DownloadIcon, FileIcon, ImportFile, PencilIcon, PlusIcon, TrashBinIcon } from "@/icons";
+import { CopyIcon, DownloadIcon, FileIcon, PencilIcon, PlusIcon, TrashBinIcon } from "@/icons";
+import { Upload } from "lucide-react";
 import RequestDetailModal, { FormState } from "./RequestDetailModal";
 import { toDBDescription } from "./ComboDescriptionTable";
 import { toast } from "sonner";
@@ -196,30 +197,30 @@ export default function RequestDetailTable({ value, onChange }: DetailProps) {
                             </span>
                         )}
                     </div>
-                    <div className="flex items-center gap-1">
+                    <div className="flex flex-wrap items-center gap-2">
                         <button
                             type="button"
                             onClick={downloadTemplate}
                             title="Download template"
-                            className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs text-gray-500 dark:text-gray-400 hover:text-brand-500 hover:bg-gray-50 dark:hover:bg-white/[0.04] rounded-md transition-colors"
+                            className="inline-flex h-9 items-center gap-1.5 px-3 text-xs font-medium text-gray-600 dark:text-gray-300 bg-white dark:bg-gray-800/60 border border-gray-200 dark:border-gray-700 hover:text-brand-600 dark:hover:text-brand-400 hover:bg-gray-50 dark:hover:bg-white/[0.06] rounded-lg transition-colors cursor-pointer"
                         >
-                            <DownloadIcon /> Template
+                            <DownloadIcon className="w-4 h-4 shrink-0" /> Template
                         </button>
                         <button
                             type="button"
                             onClick={() => fileInputRef.current?.click()}
                             title="Import items from Excel file"
-                            className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs text-gray-500 dark:text-gray-400 hover:text-brand-500 hover:bg-gray-50 dark:hover:bg-white/[0.04] rounded-md transition-colors"
+                            className="inline-flex h-9 items-center gap-1.5 px-3 text-xs font-medium text-gray-600 dark:text-gray-300 bg-white dark:bg-gray-800/60 border border-gray-200 dark:border-gray-700 hover:text-brand-600 dark:hover:text-brand-400 hover:bg-gray-50 dark:hover:bg-white/[0.06] rounded-lg transition-colors cursor-pointer"
                         >
-                            <ImportFile className="w-4 h-4" /> Import Excel
+                            <Upload className="w-4 h-4 shrink-0" /> Import Excel
                         </button>
                         <button
                             type="button"
                             onClick={() => setLoadModalOpen(true)}
                             title="Copy detail from an existing request"
-                            className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs text-gray-500 dark:text-gray-400 hover:text-brand-500 hover:bg-gray-50 dark:hover:bg-white/[0.04] rounded-md transition-colors"
+                            className="inline-flex h-9 items-center gap-1.5 px-3 text-xs font-medium text-gray-600 dark:text-gray-300 bg-white dark:bg-gray-800/60 border border-gray-200 dark:border-gray-700 hover:text-brand-600 dark:hover:text-brand-400 hover:bg-gray-50 dark:hover:bg-white/[0.06] rounded-lg transition-colors cursor-pointer"
                         >
-                            <CopyIcon /> Load Request
+                            <CopyIcon className="w-4 h-4 shrink-0" /> Load Request
                         </button>
                     </div>
                 </div>
@@ -269,22 +270,22 @@ export default function RequestDetailTable({ value, onChange }: DetailProps) {
             />
 
             {/* Table */}
-            <div className="max-w-full overflow-x-auto">
+            <div className="max-w-full max-h-[60vh] overflow-x-auto overflow-y-auto">
                 <div className="min-w-[900px]">
                     <Table>
-                        <TableHeader className="border-b border-gray-100 dark:border-white/[0.05]">
+                        <TableHeader className="sticky top-0 z-10 bg-white dark:bg-gray-900 border-b border-gray-100 dark:border-white/[0.05]">
                             <TableRow>
-                                <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400 w-12">No.</TableCell>
-                                <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400">Item Code</TableCell>
-                                <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400">Item Name</TableCell>
-                                <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400">Description</TableCell>
-                                <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400">Service Type</TableCell>
-                                <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400">Discount</TableCell>
-                                <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400">Price</TableCell>
-                                <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400">Start Date</TableCell>
-                                <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400">End Date</TableCell>
-                                <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400">Notes</TableCell>
-                                <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400">Action</TableCell>
+                                <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400 w-12 whitespace-nowrap">No.</TableCell>
+                                <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400 whitespace-nowrap">Item Code</TableCell>
+                                <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400 whitespace-nowrap">Item Name</TableCell>
+                                <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400 whitespace-nowrap">Description</TableCell>
+                                <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400 whitespace-nowrap">Service Type</TableCell>
+                                <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400 whitespace-nowrap">Discount</TableCell>
+                                <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400 whitespace-nowrap">Price</TableCell>
+                                <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400 whitespace-nowrap">Start Date</TableCell>
+                                <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400 whitespace-nowrap">End Date</TableCell>
+                                <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400 whitespace-nowrap">Notes</TableCell>
+                                <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400 whitespace-nowrap">Action</TableCell>
                             </TableRow>
                         </TableHeader>
 
@@ -293,7 +294,7 @@ export default function RequestDetailTable({ value, onChange }: DetailProps) {
                                 <tr>
                                     <td colSpan={11} className="px-5 py-10 text-center text-sm text-gray-400 dark:text-gray-500">
                                         <p>
-                                            No items yet. Click &quot;+ Add Item&quot; or{" "}
+                                            No items yet. Click &quot;Add Item&quot; or{" "}
                                             <button
                                                 type="button"
                                                 onClick={() => fileInputRef.current?.click()}

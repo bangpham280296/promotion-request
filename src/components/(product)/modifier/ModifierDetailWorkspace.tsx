@@ -18,9 +18,10 @@ type Props = {
   targetItems: ModifierGroupItem[];
   onAddBaseItems: (groupId: number, itemIds: number[]) => Promise<void>;
   onRemoveBaseItem: (id: number) => Promise<void>;
-  onAddTargetItem: (groupId: number, itemId: number, surcharge: number) => Promise<void>;
+  onAddTargetItem: (groupId: number, itemId: number, surcharge: number, upsell: number) => Promise<void>;
   onUpdateSurcharge: (id: number, surcharge: number) => Promise<void>;
   onToggleTargetActive: (id: number, isActive: boolean) => Promise<void>;
+  onToggleTargetUpsell: (id: number, upsell: number) => Promise<void>;
   onRemoveTargetItem: (id: number) => Promise<void>;
   loading: boolean;
 };
@@ -34,6 +35,7 @@ export default function ModifierDetailWorkspace({
   onAddTargetItem,
   onUpdateSurcharge,
   onToggleTargetActive,
+  onToggleTargetUpsell,
   onRemoveTargetItem,
   loading,
 }: Props) {
@@ -107,6 +109,7 @@ export default function ModifierDetailWorkspace({
         onOpenAdd={() => setShowAddTargetModal(true)}
         onUpdateSurcharge={onUpdateSurcharge}
         onToggleActive={onToggleTargetActive}
+        onToggleUpsell={onToggleTargetUpsell}
         onRemove={onRemoveTargetItem}
         loading={loading}
       />
@@ -124,7 +127,7 @@ export default function ModifierDetailWorkspace({
       <AddTradeUpItemModal
         isOpen={showAddTargetModal}
         onClose={() => setShowAddTargetModal(false)}
-        onAdd={(itemId, surcharge) => onAddTargetItem(group.id, itemId, surcharge)}
+        onAdd={(itemId, surcharge, upsell) => onAddTargetItem(group.id, itemId, surcharge, upsell)}
         existingItemIds={existingTargetItemIds}
         groupName={group.group_name}
       />

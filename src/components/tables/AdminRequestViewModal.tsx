@@ -22,6 +22,7 @@ import type { DiscountMetadata } from "@/types/discount-metadata";
 import { formatCurrency } from "@/lib/utils/formatCurrency";
 import DescriptionCell from "@/components/common/DescriptionCell";
 import ProposalAttachmentCard from "@/components/common/ProposalAttachmentCard";
+import RequestStatusSwitch from "@/components/common/RequestStatusSwitch";
 
 const formatVNDateTime = (dateStr: string | null | undefined) => {
     if (!dateStr) return "-";
@@ -77,12 +78,13 @@ export default function AdminRequestViewModal({ isOpen, onClose, request, onStat
         verifyResults.map((r) => [r.reqdtlid, r])
     );
 
-    // Fetch status options from DB — auto-updates when new statuses are added
+    // Fetch only Active (1) and Inactive (2) request status options
     useEffect(() => {
         const fetchStatuses = async () => {
             const { data } = await supabase
                 .from("status")
                 .select("id, name, description")
+                .in("id", [1, 2])
                 .order("id", { ascending: true });
             if (data) setStatusOptions(data);
         };
@@ -226,33 +228,18 @@ export default function AdminRequestViewModal({ isOpen, onClose, request, onStat
             <Modal isOpen={isOpen} onClose={onClose} className="max-w-[1500px] w-[95vw] max-h-[90vh] flex flex-col p-0">
 
                 {/* Fixed Header */}
-                <div className="flex-shrink-0 px-6 lg:px-8 pt-16 pb-4 border-b border-gray-100 dark:border-white/[0.07]">
-                    <div className="grid grid-cols-3 items-center mb-3 mt-3 gap-4">
+                <div className="flex-shrink-0 px-6 pr-16 lg:px-8 lg:pr-20 pt-6 pb-4 border-b border-gray-100 dark:border-white/[0.07]">
+                    <div className="flex flex-wrap items-center justify-between mb-2.5 gap-3">
                         <span className="text-xs font-semibold uppercase tracking-widest text-brand-500 dark:text-brand-400">
                             {request.requestcode}
                         </span>
 
-                        <div className="flex justify-center">
-                            {currentStatus && (
-                                <Badge color={statusBadgeColor(currentStatus.name)}>
-                                    {currentStatus.name.charAt(0).toUpperCase() + currentStatus.name.slice(1)}
-                                </Badge>
-                            )}
-                        </div>
-
-                        {/* Status change buttons — auto-populated from status table */}
-                        <div className="flex items-center justify-end gap-2 flex-wrap">
-                            {statusOptions.map((opt) => (
-                                <button
-                                    key={opt.id}
-                                    disabled={statusChanging || localSttId === opt.id}
-                                    onClick={() => handleStatusChange(opt.id)}
-                                    className={`px-3 py-1 rounded-full text-xs font-medium border transition-colors disabled:opacity-60 ${getButtonClass(opt)}`}
-                                >
-                                    {opt.name.charAt(0).toUpperCase() + opt.name.slice(1)}
-                                </button>
-                            ))}
-                        </div>
+                        <RequestStatusSwitch
+                            value={localSttId}
+                            editable={true}
+                            loading={statusChanging}
+                            onChange={(nextId) => handleStatusChange(nextId)}
+                        />
                     </div>
 
                     <p className="text-base font-medium text-gray-800 dark:text-white/90">

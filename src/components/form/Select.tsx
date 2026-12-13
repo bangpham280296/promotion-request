@@ -54,7 +54,7 @@ const Select: FC<SelectProps> = ({
       <button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
-        className={`h-11 w-full rounded-lg border border-gray-300 px-4 py-2.5 pr-11 text-sm text-left shadow-theme-xs focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:focus:border-brand-800 ${
+        className={`h-11 w-full rounded-lg border border-gray-300 px-3 py-2.5 pr-8 text-sm text-left whitespace-nowrap truncate shadow-theme-xs focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:focus:border-brand-800 cursor-pointer ${
           selectedLabel
             ? "text-gray-800 dark:text-white/90"
             : "text-gray-400 dark:text-gray-400"

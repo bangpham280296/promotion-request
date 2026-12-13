@@ -105,99 +105,120 @@ export default function HistoryRequestTable() {
                         />
                     </div>
                 </div>
-                <div className="max-w-full overflow-x-auto">
-                    <div className="min-w-[1102px]">
+                <div className="max-w-full max-h-[65vh] overflow-x-auto overflow-y-auto">
+                    <div className="min-w-[880px]">
                         <Table>
-                            <TableHeader className="border-b border-gray-100 dark:border-white/[0.05]">
+                            <TableHeader className="sticky top-0 z-10 bg-white dark:bg-gray-900 border-b border-gray-100 dark:border-white/[0.05]">
                                 <TableRow>
-                                    <TableCell isHeader className="px-5 py-3 w-[190px] max-w-[190px] font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400">
+                                    <TableCell isHeader className="px-5 py-3 w-[190px] max-w-[190px] font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400 whitespace-nowrap">
                                         Request code
                                     </TableCell>
-                                    <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400">
+                                    <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400 whitespace-nowrap">
                                         Promotion name
                                     </TableCell>
-                                    <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400">
+                                    <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400 whitespace-nowrap">
                                         Requester & Department
                                     </TableCell>
-                                    <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400">
+                                    <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400 whitespace-nowrap">
                                         Start date
                                     </TableCell>
-                                    <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400">
+                                    <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400 whitespace-nowrap">
                                         End date
                                     </TableCell>
-                                    <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400">
+                                    <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400 whitespace-nowrap">
                                         Status
                                     </TableCell>
-                                    <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400">
+                                    <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400 whitespace-nowrap">
                                         Action
                                     </TableCell>
                                 </TableRow>
                             </TableHeader>
 
                             <TableBody className="divide-y divide-gray-100 dark:divide-white/[0.05]">
-                                {paginatedData.map((req) => {
-                                    const startDays = daysFromNow(req.startdate);
-                                    const endDays = daysFromNow(req.enddate);
-                                    return (
-                                        <TableRow className="hover:bg-gray-100" key={req.reqid}>
-                                            <TableCell className="px-5 py-3 w-[190px] max-w-[190px] text-gray-500 text-start text-theme-sm dark:text-gray-400">
-                                                {req.requestcode}
-                                            </TableCell>
-                                            <TableCell className="px-5 py-3 text-gray-500 text-start text-theme-sm dark:text-gray-400">
-                                                {req.promotionname}
-                                            </TableCell>
-                                            <TableCell className="px-5 py-4 sm:px-6 text-start">
-                                                <div className="flex items-center gap-3">
-                                                    <div>
-                                                        <span className="block text-gray-500 text-theme-xs dark:text-gray-400">
-                                                            {req.employees.fullname}
-                                                        </span>
-                                                        <span className="block text-gray-500 text-theme-xs dark:text-gray-400">
-                                                            {req.department.deptname}
-                                                        </span>
+                                {paginatedData.length === 0 ? (
+                                    <TableRow>
+                                        <TableCell
+                                            colSpan={7}
+                                            className="px-5 py-16 text-center text-sm text-gray-400"
+                                        >
+                                            <div className="flex flex-col items-center justify-center gap-2">
+                                                <p className="text-sm font-semibold text-gray-700 dark:text-gray-300">
+                                                    No requests found
+                                                </p>
+                                                <p className="text-xs text-gray-400 max-w-sm text-center">
+                                                    Try changing the status filter or search keyword.
+                                                </p>
+                                            </div>
+                                        </TableCell>
+                                    </TableRow>
+                                ) : (
+                                    paginatedData.map((req) => {
+                                        const startDays = daysFromNow(req.startdate);
+                                        const endDays = daysFromNow(req.enddate);
+                                        const isEndedOrInactive = endDays <= 0 || req.stt?.name?.toLowerCase() === "inactive";
+                                        return (
+                                            <TableRow className="hover:bg-gray-50/80 dark:hover:bg-white/[0.02] transition-colors" key={req.reqid}>
+                                                <TableCell className="px-5 py-3 w-[190px] max-w-[190px] text-gray-500 text-start text-theme-sm dark:text-gray-400">
+                                                    {req.requestcode}
+                                                </TableCell>
+                                                <TableCell className="px-5 py-3 text-gray-500 text-start text-theme-sm dark:text-gray-400">
+                                                    {req.promotionname}
+                                                </TableCell>
+                                                <TableCell className="px-5 py-4 sm:px-6 text-start">
+                                                    <div className="flex items-center gap-3">
+                                                        <div>
+                                                            <span className="block text-gray-500 text-theme-xs dark:text-gray-400">
+                                                                {req.employees?.fullname}
+                                                            </span>
+                                                            <span className="block text-gray-500 text-theme-xs dark:text-gray-400">
+                                                                {req.department?.deptname}
+                                                            </span>
+                                                        </div>
                                                     </div>
-                                                </div>
-                                            </TableCell>
-                                            <TableCell className="px-5 py-3 text-gray-500 text-start text-theme-sm dark:text-gray-400">
-                                                <span className="block text-gray-500 text-theme-xs dark:text-gray-400">
-                                                    {req.startdate}
-                                                </span>
-                                                <Badge color={startDays > 1 ? "success" : startDays === 1 ? "warning" : "error"}>
-                                                    {startDays > 1 ? `Starts in ${startDays} days` : startDays === 1 ? "Starts tomorrow" : "Actived"}
-                                                </Badge>
-                                            </TableCell>
-                                            <TableCell className="px-5 py-3 text-gray-500 text-start text-theme-sm dark:text-gray-400">
-                                                <span className="block text-gray-500 text-theme-xs dark:text-gray-400">
-                                                    {req.enddate}
-                                                </span>
-                                                <Badge color={endDays > 1 ? "success" : endDays === 1 ? "warning" : "error"}>
-                                                    {endDays > 1 ? `Ends in ${endDays} days` : endDays === 1 ? "Ends tomorrow" : "Ended"}
-                                                </Badge>
-                                            </TableCell>
-
-                                            <TableCell className="px-5 py-3 text-start">
-                                                {req.stt ? (
-                                                    <Badge color={statusBadgeColor(req.stt.name)}>
-                                                        {req.stt.name.charAt(0).toUpperCase() + req.stt.name.slice(1)}
+                                                </TableCell>
+                                                <TableCell className="px-5 py-3 text-gray-500 text-start text-theme-sm dark:text-gray-400 whitespace-nowrap">
+                                                    <span className="block text-gray-500 text-theme-xs dark:text-gray-400 mb-1">
+                                                        {req.startdate}
+                                                    </span>
+                                                    <Badge color={startDays > 1 ? "success" : startDays === 1 ? "warning" : isEndedOrInactive ? "error" : "info"}>
+                                                        {startDays > 1 ? `Starts in ${startDays} days` : startDays === 1 ? "Starts tomorrow" : isEndedOrInactive ? "Started" : "Active"}
                                                     </Badge>
-                                                ) : (
-                                                    <span className="text-gray-400 text-theme-xs">—</span>
-                                                )}
-                                            </TableCell>
-                                            <TableCell className="px-5 py-3 text-start">
-                                                <div
-                                                    className="relative inline-block group cursor-pointer"
-                                                    onClick={() => handleViewDetail(req)}
-                                                >
-                                                    <EyeIcon />
-                                                    <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 text-xs text-white bg-gray-800 dark:bg-gray-700 rounded whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-10">
-                                                        View detail
-                                                    </div>
-                                                </div>
-                                            </TableCell>
-                                        </TableRow>
-                                    );
-                                })}
+                                                </TableCell>
+                                                <TableCell className="px-5 py-3 text-gray-500 text-start text-theme-sm dark:text-gray-400 whitespace-nowrap">
+                                                    <span className="block text-gray-500 text-theme-xs dark:text-gray-400 mb-1">
+                                                        {req.enddate}
+                                                    </span>
+                                                    <Badge color={endDays > 1 ? "success" : endDays === 1 ? "warning" : "error"}>
+                                                        {endDays > 1 ? `Ends in ${endDays} days` : endDays === 1 ? "Ends tomorrow" : "Ended"}
+                                                    </Badge>
+                                                </TableCell>
+
+                                                <TableCell className="px-5 py-3 text-start">
+                                                    {req.stt ? (
+                                                        <Badge color={statusBadgeColor(req.stt.name)}>
+                                                            {req.stt.name.charAt(0).toUpperCase() + req.stt.name.slice(1)}
+                                                        </Badge>
+                                                    ) : (
+                                                        <span className="text-gray-400 text-theme-xs">—</span>
+                                                    )}
+                                                </TableCell>
+                                                <TableCell className="px-5 py-3 text-start">
+                                                    <button
+                                                        type="button"
+                                                        aria-label="View request detail"
+                                                        className="relative inline-flex items-center justify-center rounded-lg p-1.5 text-gray-500 hover:bg-gray-100 hover:text-gray-800 dark:text-gray-400 dark:hover:bg-white/[0.06] dark:hover:text-white transition-colors group cursor-pointer"
+                                                        onClick={() => handleViewDetail(req)}
+                                                    >
+                                                        <EyeIcon />
+                                                        <span className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 text-xs text-white bg-gray-800 dark:bg-gray-700 rounded whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-10">
+                                                            View detail
+                                                        </span>
+                                                    </button>
+                                                </TableCell>
+                                            </TableRow>
+                                        );
+                                    })
+                                )}
                             </TableBody>
                         </Table>
                     </div>

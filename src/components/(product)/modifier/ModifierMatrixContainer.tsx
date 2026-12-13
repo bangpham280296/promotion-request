@@ -31,6 +31,7 @@ export default function ModifierMatrixContainer() {
     addTargetItem,
     updateTargetItemSurcharge,
     toggleTargetItemActive,
+    toggleTargetItemUpsell,
     removeTargetItem,
   } = useModifierMatrix();
 
@@ -125,7 +126,7 @@ export default function ModifierMatrixContainer() {
         </div>
 
         {/* Global Toolbar */}
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
           <Button
             type="button"
             variant="outline"
@@ -162,9 +163,9 @@ export default function ModifierMatrixContainer() {
       </div>
 
       {/* Two-Column Master-Detail Layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
         {/* Left Column: Groups List (Master ~35%) */}
-        <div className="lg:col-span-4">
+        <div className="xl:col-span-4 min-w-0">
           <ModifierGroupList
             groups={groups}
             selectedGroup={selectedGroup}
@@ -177,7 +178,7 @@ export default function ModifierMatrixContainer() {
         </div>
 
         {/* Right Column: Configuration Workspace (Detail ~65%) */}
-        <div className="lg:col-span-8">
+        <div className="xl:col-span-8 min-w-0">
           <ModifierDetailWorkspace
             group={selectedGroup}
             baseItems={baseItems}
@@ -187,6 +188,7 @@ export default function ModifierMatrixContainer() {
             onAddTargetItem={addTargetItem}
             onUpdateSurcharge={updateTargetItemSurcharge}
             onToggleTargetActive={toggleTargetItemActive}
+            onToggleTargetUpsell={toggleTargetItemUpsell}
             onRemoveTargetItem={removeTargetItem}
             loading={detailLoading}
           />

@@ -277,9 +277,9 @@ export default function UserTable() {
 
                 {/* 2. Filter & Search Bar */}
                 <div className="p-4 border-b border-gray-100 dark:border-white/[0.05] bg-gray-50/30 dark:bg-white/[0.01]">
-                    <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+                    <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
                         {/* Search Input */}
-                        <div className="flex-1">
+                        <div className="flex-1 min-w-[220px]">
                             <Input
                                 type="text"
                                 placeholder="Search by name, email, or employee code..."
@@ -312,20 +312,21 @@ export default function UserTable() {
                                 />
                             </div>
                             <button
+                                type="button"
                                 onClick={() => setIsCreateModalOpen(true)}
-                                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium rounded-xl bg-brand-500 text-white hover:bg-brand-600 transition-colors cursor-pointer shadow-theme-xs"
+                                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium rounded-xl bg-brand-500 text-white hover:bg-brand-600 transition-colors cursor-pointer shadow-theme-xs whitespace-nowrap shrink-0"
                             >
-                                <PlusIcon />
-                                <span> Add Member</span>
+                                <PlusIcon className="w-4 h-4" />
+                                <span>Add Member</span>
                             </button>
                         </div>
                     </div>
                 </div>
 
                 {/* 3. Table */}
-                <div className="max-w-full overflow-x-auto">
+                <div className="max-w-full max-h-[65vh] overflow-x-auto overflow-y-auto">
                     <Table>
-                        <TableHeader className="border-b border-gray-100 dark:border-white/[0.05] bg-gray-50/50 dark:bg-white/[0.02]">
+                        <TableHeader className="sticky top-0 z-10 border-b border-gray-100 dark:border-white/[0.05] bg-gray-50 dark:bg-gray-900">
                             <TableRow>
                                 <TableCell isHeader className="px-5 py-3.5 w-12">
                                     <input
@@ -335,28 +336,28 @@ export default function UserTable() {
                                         className="w-4 h-4 rounded border-gray-300 text-brand-500 cursor-pointer"
                                     />
                                 </TableCell>
-                                <TableCell isHeader className="px-5 py-3.5 font-medium text-gray-500 text-start text-xs uppercase tracking-wider dark:text-gray-400">
+                                <TableCell isHeader className="px-5 py-3.5 font-medium text-gray-500 text-start text-xs uppercase tracking-wider dark:text-gray-400 whitespace-nowrap">
                                     Full Name
                                 </TableCell>
-                                <TableCell isHeader className="px-5 py-3.5 font-medium text-gray-500 text-start text-xs uppercase tracking-wider dark:text-gray-400">
+                                <TableCell isHeader className="px-5 py-3.5 font-medium text-gray-500 text-start text-xs uppercase tracking-wider dark:text-gray-400 whitespace-nowrap">
                                     Employee Code
                                 </TableCell>
-                                <TableCell isHeader className="px-5 py-3.5 font-medium text-gray-500 text-start text-xs uppercase tracking-wider dark:text-gray-400">
+                                <TableCell isHeader className="px-5 py-3.5 font-medium text-gray-500 text-start text-xs uppercase tracking-wider dark:text-gray-400 whitespace-nowrap">
                                     Email Address
                                 </TableCell>
-                                <TableCell isHeader className="px-5 py-3.5 font-medium text-gray-500 text-start text-xs uppercase tracking-wider dark:text-gray-400">
+                                <TableCell isHeader className="px-5 py-3.5 font-medium text-gray-500 text-start text-xs uppercase tracking-wider dark:text-gray-400 whitespace-nowrap">
                                     Department
                                 </TableCell>
-                                <TableCell isHeader className="px-5 py-3.5 font-medium text-gray-500 text-start text-xs uppercase tracking-wider dark:text-gray-400">
+                                <TableCell isHeader className="px-5 py-3.5 font-medium text-gray-500 text-start text-xs uppercase tracking-wider dark:text-gray-400 whitespace-nowrap">
                                     Role
                                 </TableCell>
-                                <TableCell isHeader className="px-5 py-3.5 font-medium text-gray-500 text-start text-xs uppercase tracking-wider dark:text-gray-400">
+                                <TableCell isHeader className="px-5 py-3.5 font-medium text-gray-500 text-start text-xs uppercase tracking-wider dark:text-gray-400 whitespace-nowrap">
                                     Created Date
                                 </TableCell>
-                                <TableCell isHeader className="px-5 py-3.5 font-medium text-gray-500 text-start text-xs uppercase tracking-wider dark:text-gray-400">
+                                <TableCell isHeader className="px-5 py-3.5 font-medium text-gray-500 text-start text-xs uppercase tracking-wider dark:text-gray-400 whitespace-nowrap">
                                     Last Sign-In
                                 </TableCell>
-                                <TableCell isHeader className="px-5 py-3.5 font-medium text-gray-500 text-start text-xs uppercase tracking-wider dark:text-gray-400">
+                                <TableCell isHeader className="px-5 py-3.5 font-medium text-gray-500 text-start text-xs uppercase tracking-wider dark:text-gray-400 whitespace-nowrap">
                                     Delivery Status
                                 </TableCell>
                             </TableRow>
@@ -394,7 +395,7 @@ export default function UserTable() {
                                                 </div>
                                             </TableCell>
                                             {/* Full Name with Avatar */}
-                                            <TableCell className="px-5 py-3.5 text-gray-800 text-sm dark:text-gray-200">
+                                            <TableCell className="px-5 py-3.5 text-gray-800 text-sm dark:text-gray-200 whitespace-nowrap">
                                                 <div className="flex items-center gap-3">
                                                     <div className="w-8 h-8 rounded-full bg-brand-50 text-brand-600 dark:bg-brand-500/10 dark:text-brand-400 font-medium text-xs flex items-center justify-center shrink-0">
                                                         {getInitials(user.fullname || user.email)}
@@ -407,19 +408,19 @@ export default function UserTable() {
                                                 </div>
                                             </TableCell>
                                             {/* Employee Code */}
-                                            <TableCell className="px-5 py-3.5 text-sm text-gray-700 dark:text-gray-300">
+                                            <TableCell className="px-5 py-3.5 text-sm text-gray-700 dark:text-gray-300 whitespace-nowrap">
                                                 {user.employeecode || <span className="text-gray-400 text-xs italic">—</span>}
                                             </TableCell>
                                             {/* Email Address */}
-                                            <TableCell className="px-5 py-3.5 text-gray-600 text-sm dark:text-gray-300">
+                                            <TableCell className="px-5 py-3.5 text-gray-600 text-sm dark:text-gray-300 whitespace-nowrap">
                                                 {user.email}
                                             </TableCell>
                                             {/* Department */}
-                                            <TableCell className="px-5 py-3.5 text-sm text-gray-700 dark:text-gray-300">
+                                            <TableCell className="px-5 py-3.5 text-sm text-gray-700 dark:text-gray-300 whitespace-nowrap">
                                                 {user.deptname || user.deptcode || <span className="text-gray-400 text-xs italic">—</span>}
                                             </TableCell>
                                             {/* Role */}
-                                            <TableCell className="px-5 py-3.5 text-sm">
+                                            <TableCell className="px-5 py-3.5 text-sm whitespace-nowrap">
                                                 {isAdmin ? (
                                                     <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300">
                                                         Admin
@@ -431,11 +432,11 @@ export default function UserTable() {
                                                 )}
                                             </TableCell>
                                             {/* Created Date */}
-                                            <TableCell className="px-5 py-3.5 text-gray-500 text-sm dark:text-gray-400">
+                                            <TableCell className="px-5 py-3.5 text-gray-500 text-sm dark:text-gray-400 whitespace-nowrap">
                                                 {formatDate(user.created_at)}
                                             </TableCell>
                                             {/* Last Sign-In */}
-                                            <TableCell className="px-5 py-3.5 text-gray-500 text-sm dark:text-gray-400">
+                                            <TableCell className="px-5 py-3.5 text-gray-500 text-sm dark:text-gray-400 whitespace-nowrap">
                                                 {formatDate(user.last_sign_in_at)}
                                             </TableCell>
                                             {/* Delivery Status */}

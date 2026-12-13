@@ -101,7 +101,7 @@ export default function InlineSurchargeEdit({ value, onSave }: Props) {
       className="group inline-flex items-center gap-1.5 cursor-pointer rounded px-1.5 py-0.5 hover:bg-gray-100 dark:hover:bg-white/[0.05] transition-colors"
       title="Click to edit surcharge"
     >
-      <span className="font-semibold text-gray-800 dark:text-white text-xs">
+      <span className="font-semibold text-gray-800 dark:text-white text-xs whitespace-nowrap">
         {value === 0 ? "0 ₫ (Free)" : `${value.toLocaleString("vi-VN")} ₫`}
       </span>
       <PencilIcon className="w-3 h-3 text-gray-400 opacity-0 group-hover:opacity-100 transition-opacity" />

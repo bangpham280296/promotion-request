@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import ProtectAdmin from "@/components/auth/ProtectAdmin";
 import UserTable from "@/components/users/UserTable";
 import EmailRecipientsTable from "@/components/users/EmailRecipientsTable";
@@ -9,9 +9,13 @@ import { UserIcon, MailIcon } from "@/icons";
 export default function UsersPage() {
     const [activeTab, setActiveTab] = useState<"users" | "recipients">("users");
 
+    useEffect(() => {
+        document.title = "Users & Notifications | Promotions Request Management System";
+    }, []);
+
     return (
         <ProtectAdmin>
-            <div className="p-4 mx-auto max-w-screen-2xl md:p-6 space-y-6">
+            <div className="space-y-6">
                 <div>
                     <h2 className="text-2xl font-bold text-gray-800 dark:text-white">
                         Users & Notifications

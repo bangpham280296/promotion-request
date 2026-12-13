@@ -68,7 +68,7 @@ export default function RequestInputs({ value, onChange, refreshTrigger = 0 }: R
                 {/* REQUEST CODE */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                        <Label>Request-code</Label>
+                        <Label>Request code</Label>
                         <Input
                             type="text"
                             disabled

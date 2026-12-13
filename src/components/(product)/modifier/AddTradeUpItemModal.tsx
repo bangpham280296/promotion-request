@@ -11,7 +11,7 @@ import type { AllItem } from "@/hooks/useItems";
 type Props = {
   isOpen: boolean;
   onClose: () => void;
-  onAdd: (itemId: number, surcharge: number) => Promise<void>;
+  onAdd: (itemId: number, surcharge: number, upsell: number) => Promise<void>;
   existingItemIds: number[];
   groupName: string;
 };
@@ -28,6 +28,7 @@ export default function AddTradeUpItemModal({
   const [loading, setLoading] = useState(false);
   const [selectedItem, setSelectedItem] = useState<AllItem | null>(null);
   const [surcharge, setSurcharge] = useState<number>(0);
+  const [upsell, setUpsell] = useState<number>(0);
   const [saving, setSaving] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -58,6 +59,7 @@ export default function AddTradeUpItemModal({
     if (isOpen) {
       setSelectedItem(null);
       setSurcharge(0);
+      setUpsell(0);
       setSearch("");
       fetchItems("");
     }
@@ -77,7 +79,7 @@ export default function AddTradeUpItemModal({
     if (!selectedItem) return;
     setSaving(true);
     try {
-      await onAdd(selectedItem.id, Math.max(0, surcharge));
+      await onAdd(selectedItem.id, Math.max(0, surcharge), upsell);
       onClose();
     } finally {
       setSaving(false);
@@ -186,6 +188,42 @@ export default function AddTradeUpItemModal({
               <p className="text-[11px] text-gray-400 mt-1">
                 Extra charge added to the combo price when the customer chooses this option.
               </p>
+            </div>
+
+            <div className="flex items-center justify-between pt-1">
+              <div>
+                <Label className="mb-0">Upsell Option</Label>
+                <p className="text-[11px] text-gray-400">
+                  Mark this trade-up item as an upsell suggestion
+                </p>
+              </div>
+              <div
+                role="radiogroup"
+                aria-label="Upsell option"
+                className="inline-flex items-center rounded-full bg-gray-100 p-0.5 ring-1 ring-inset ring-gray-200 dark:bg-gray-800 dark:ring-white/[0.08]"
+              >
+                {[
+                  { val: 0, label: "Standard" },
+                  { val: 1, label: "Upsell" },
+                ].map((opt) => (
+                  <button
+                    key={opt.val}
+                    type="button"
+                    role="radio"
+                    aria-checked={upsell === opt.val}
+                    onClick={() => setUpsell(opt.val)}
+                    className={`rounded-full px-3 py-1 text-xs font-medium transition-all cursor-pointer ${
+                      upsell === opt.val
+                        ? opt.val === 1
+                          ? "bg-amber-50 text-amber-700 shadow-xs ring-1 ring-amber-500/30 dark:bg-amber-500/20 dark:text-amber-300"
+                          : "bg-white text-gray-800 shadow-xs dark:bg-gray-700 dark:text-white"
+                        : "text-gray-500 hover:text-gray-700 dark:text-gray-400"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
         )}

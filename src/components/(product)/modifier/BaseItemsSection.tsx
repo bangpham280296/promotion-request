@@ -56,9 +56,10 @@ export default function BaseItemsSection({
           <button
             type="button"
             onClick={onOpenAdd}
-            className="mt-1 text-xs font-medium text-brand-600 hover:underline dark:text-brand-400"
+            className="mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-brand-600 hover:underline dark:text-brand-400 cursor-pointer"
           >
-            + Attach base items now
+            <PlusIcon className="w-3.5 h-3.5" />
+            Attach base items now
           </button>
         </div>
       ) : (
@@ -80,7 +81,7 @@ export default function BaseItemsSection({
                     </span>
                   </div>
                   {item?.price != null && (
-                    <span className="text-[11px] text-gray-400">
+                    <span className="text-[11px] text-gray-400 whitespace-nowrap">
                       {item.price.toLocaleString("vi-VN")} ₫
                     </span>
                   )}

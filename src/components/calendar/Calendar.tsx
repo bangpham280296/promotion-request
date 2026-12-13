@@ -193,10 +193,10 @@ export default function Calendar() {
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 p-4 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl shadow-xs">
         <div className="flex flex-wrap items-center gap-3">
           {/* Search Box */}
-          <div className="relative min-w-[240px]">
+          <div className="relative min-w-[260px] flex-1 sm:flex-initial">
             <input
               type="text"
-              placeholder="Search by name, code or promotion..."
+              placeholder="Search name, code, promotion..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full h-10 pl-9 pr-3 text-sm bg-gray-50 dark:bg-gray-800/60 border border-gray-200 dark:border-gray-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 dark:text-white"
@@ -213,9 +213,10 @@ export default function Calendar() {
 
           {/* Type Filter */}
           <select
+            aria-label="Filter by promotion type"
             value={selectedType}
             onChange={(e) => setSelectedType(e.target.value)}
-            className="h-10 px-3 text-sm bg-gray-50 dark:bg-gray-800/60 border border-gray-200 dark:border-gray-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20 dark:text-white"
+            className="h-10 px-3 text-sm bg-gray-50 dark:bg-gray-800/60 border border-gray-200 dark:border-gray-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20 dark:text-white cursor-pointer"
           >
             <option value="all">All Types</option>
             <option value="combo">Combos</option>
@@ -306,11 +307,22 @@ export default function Calendar() {
         .dark .fc .fc-daygrid-more-link:hover {
           background-color: rgba(180, 83, 9, 0.4) !important;
         }
+        .fc .fc-today-button:disabled {
+          background-color: #f3f4f6 !important;
+          color: #9ca3af !important;
+          border-color: #e5e7eb !important;
+          opacity: 1 !important;
+        }
+        .dark .fc .fc-today-button:disabled {
+          background-color: rgba(255, 255, 255, 0.04) !important;
+          color: #6b7280 !important;
+          border-color: rgba(255, 255, 255, 0.08) !important;
+        }
       `}</style>
 
       {/* SLIDE-OVER DRAWER (For inspecting days with many items) */}
       {isDrawerOpen && (
-        <div className="fixed inset-0 z-50 overflow-hidden">
+        <div className="fixed inset-0 z-99999 overflow-hidden">
           {/* Backdrop */}
           <div
             className="absolute inset-0 bg-black/40 backdrop-blur-xs transition-opacity animate-in fade-in"
@@ -442,7 +454,7 @@ export default function Calendar() {
 
       {/* PROMOTION DETAIL MODAL */}
       {activeItem && (
-        <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
+        <div className="fixed inset-0 z-99999 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
           <div className="bg-white dark:bg-gray-900 rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-gray-200 dark:border-gray-800 animate-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between pb-4 border-b border-gray-100 dark:border-gray-800">
               <h3 className="text-lg font-bold text-gray-900 dark:text-white">
