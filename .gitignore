@@ -54,6 +54,12 @@ next-env.d.ts
 # Agent & Tooling artifacts (local only)
 .agents/
 graphify-out/
+/.superpowers/
+/Claude outputs/
+/logs/
+
+# Template leftovers (not used by the app)
+/banner.png
 
 # Google Drive Service Account Credentials (strict security)
 google-drive-key.json
