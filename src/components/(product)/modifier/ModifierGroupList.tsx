@@ -7,6 +7,7 @@ import Badge from "@/components/ui/badge/Badge";
 import Button from "@/components/ui/button/Button";
 import { Pencil, Trash2 } from "lucide-react";
 import type { ModifierGroupSummary } from "@/types/modifier";
+import ConfirmDialog from "@/components/ui/confirm/ConfirmDialog";
 
 type Props = {
   groups: ModifierGroupSummary[];
@@ -14,7 +15,7 @@ type Props = {
   onSelectGroup: (group: ModifierGroupSummary) => void;
   onOpenCreate: () => void;
   onOpenEdit: (group: ModifierGroupSummary) => void;
-  onDeleteGroup: (id: number) => void;
+  onDeleteGroup: (id: number) => void | Promise<void>;
   loading: boolean;
 };
 
@@ -177,7 +178,6 @@ export default function ModifierGroupList({
         ) : (
           filteredGroups.map((g) => {
             const isSelected = selectedGroup?.id === g.id;
-            const isConfirmingDelete = deleteConfirmId === g.id;
 
             return (
               <div
@@ -238,37 +238,15 @@ export default function ModifierGroupList({
                       <Pencil className="w-3.5 h-3.5" />
                     </button>
 
-                    {isConfirmingDelete ? (
-                      <div className="flex items-center gap-1 bg-white dark:bg-gray-800 p-1 rounded shadow-lg border border-error-200 z-10">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            onDeleteGroup(g.id);
-                            setDeleteConfirmId(null);
-                          }}
-                          className="px-1.5 py-0.5 text-[10px] font-semibold text-white bg-error-500 rounded hover:bg-error-600"
-                        >
-                          Confirm
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setDeleteConfirmId(null)}
-                          className="px-1.5 py-0.5 text-[10px] text-gray-500 hover:text-gray-700"
-                        >
-                          Cancel
-                        </button>
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        title="Delete group"
-                        aria-label="Delete group"
-                        onClick={() => setDeleteConfirmId(g.id)}
-                        className="inline-flex h-7 w-7 items-center justify-center rounded-md text-gray-500 hover:bg-error-50 hover:text-error-500 dark:text-gray-400 dark:hover:bg-error-500/10 transition-colors cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      title="Delete group"
+                      aria-label="Delete group"
+                      onClick={() => setDeleteConfirmId(g.id)}
+                      className="inline-flex h-7 w-7 items-center justify-center rounded-md text-gray-500 hover:bg-error-50 hover:text-error-500 dark:text-gray-400 dark:hover:bg-error-500/10 transition-colors cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
                   </div>
                 </div>
               </div>
@@ -276,6 +254,29 @@ export default function ModifierGroupList({
           })
         )}
       </div>
+
+      <ConfirmDialog
+        isOpen={deleteConfirmId !== null}
+        title="Delete this modifier group?"
+        description={
+          <>
+            <span className="font-semibold">{groups.find((g) => g.id === deleteConfirmId)?.group_name ?? "This group"}</span>{" "}
+            will be deleted. This can’t be undone.
+          </>
+        }
+        confirmLabel="Delete"
+        doneMessage="Modifier group deleted"
+        onConfirm={async () => {
+          if (deleteConfirmId === null) return;
+          try {
+            await onDeleteGroup(deleteConfirmId);
+            setDeleteConfirmId(null);
+          } catch {
+            // The delete already reported its error (toast); keep the dialog open to retry or cancel.
+          }
+        }}
+        onCancel={() => setDeleteConfirmId(null)}
+      />
     </div>
   );
 }

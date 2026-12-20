@@ -6,6 +6,10 @@ import Button from "@/components/ui/button/Button";
 import { type Row } from "./requestDetailExcel";
 import { useAuthContext } from "@/context/AuthContext";
 import type { DiscountMetadata } from "@/types/discount-metadata";
+import { sortBySavedOrder } from "@/lib/utils/detailOrder";
+import { toast } from "sonner";
+import ConfirmDialog from "@/components/ui/confirm/ConfirmDialog";
+import { useModalTransition } from "@/components/ui/modal/useModalTransition";
 
 type RequestMeta = {
     reqid: number;
@@ -18,6 +22,7 @@ type RequestMeta = {
 
 type DetailItem = {
     reqdtlid: number;
+    sortorder?: number | null;
     itemcode: string;
     itemname: string;
     description: string | null;
@@ -87,6 +92,9 @@ export default function LoadRequestModal({ isOpen, existingRows, onAppend, onRep
     const [selectedMeta, setSelectedMeta]     = useState<RequestMeta | null>(null);
     const [selectedDetails, setSelectedDetails] = useState<DetailItem[]>([]);
     const [loadingDetail, setLoadingDetail]   = useState(false);
+    const [confirmReplace, setConfirmReplace] = useState(false);
+    // Open/close motion shared with ui/modal; keeps the dialog mounted while it animates out.
+    const { rendered, closing, overlayClass, backdropClass, panelClass } = useModalTransition(isOpen);
 
     const [activeTab, setActiveTab]     = useState<Tab>("all");
     const [deptFilter, setDeptFilter]   = useState<number | null>(null);
@@ -187,15 +195,19 @@ export default function LoadRequestModal({ isOpen, existingRows, onAppend, onRep
         setSelectedDetails([]);
         supabase
             .from("promotiondetail")
-            .select("reqdtlid, itemcode, itemname, description, itemtype, discount, price, startdate, enddate, servicetype, notes, discount_metadata(metadata)")
+            .select("reqdtlid, sortorder, itemcode, itemname, description, itemtype, discount, price, startdate, enddate, servicetype, notes, discount_metadata(metadata)")
             .eq("reqid", selectedReqid)
-            .then(({ data }) => {
-                setSelectedDetails((data as unknown as DetailItem[]) ?? []);
+            .then(({ data, error }) => {
+                if (error) {
+                    toast.error(`Could not load request details: ${error.message}`, { position: "top-center" });
+                }
+                // Copy rows in the saved order of the source request.
+                setSelectedDetails(sortBySavedOrder(data as unknown as DetailItem[] | null));
                 setLoadingDetail(false);
             });
     }, [selectedReqid]);
 
-    if (!isOpen) return null;
+    if (!rendered) return null;
 
     // ─── Helpers để gọi fetch với state hiện tại ───
     const currentUserId     = user?.id ?? null;
@@ -243,17 +255,25 @@ export default function LoadRequestModal({ isOpen, existingRows, onAppend, onRep
     };
 
     const handleAppend  = () => { const s = existingRows.length; onAppend(selectedDetails.map((d, i) => mapToRow(d, s + i + 1))); };
-    const handleReplace = () => { onReplace(selectedDetails.map((d, i) => mapToRow(d, i + 1))); };
+    const doReplace = () => onReplace(selectedDetails.map((d, i) => mapToRow(d, i + 1)));
+    const handleReplace = () => {
+        // Replacing drops every row already in the table: ask when there is something to lose.
+        if (existingRows.length > 0) {
+            setConfirmReplace(true);
+            return;
+        }
+        doReplace();
+    };
 
     const canCopy = selectedReqid !== null && !loadingDetail && selectedDetails.length > 0;
 
     return (
-        <div className="fixed inset-0 z-99999 flex items-center justify-center p-4">
+        <div className={`fixed inset-0 z-99999 flex items-center justify-center p-4 ${overlayClass}`} inert={closing}>
             {/* Backdrop */}
-            <div className="fixed inset-0 bg-gray-900/50 backdrop-blur-[4px]" onClick={onClose} />
+            <div className={`fixed inset-0 bg-gray-900/50 backdrop-blur-[4px] ${backdropClass}`} onClick={onClose} />
 
             {/* Modal */}
-            <div className="relative bg-white dark:bg-gray-900 rounded-xl shadow-2xl flex flex-col w-full max-w-6xl h-[calc(100vh-48px)]">
+            <div className={`relative bg-white dark:bg-gray-900 rounded-xl shadow-2xl flex flex-col w-full max-w-6xl h-[calc(100vh-48px)] ${panelClass}`}>
 
                 {/* Header */}
                 <div className="px-5 pt-4 pb-3 border-b border-gray-100 dark:border-white/[0.05] shrink-0 space-y-3">
@@ -431,6 +451,19 @@ export default function LoadRequestModal({ isOpen, existingRows, onAppend, onRep
                 </div>
 
             </div>
+
+            <ConfirmDialog
+                isOpen={confirmReplace}
+                animate={false}
+                title="Replace the current rows?"
+                description={`The ${existingRows.length} row${existingRows.length !== 1 ? "s" : ""} in your table will be replaced by ${selectedDetails.length} row${selectedDetails.length !== 1 ? "s" : ""} from ${selectedMeta?.requestcode ?? "the selected request"}.`}
+                confirmLabel="Replace"
+                onConfirm={() => {
+                    setConfirmReplace(false);
+                    doReplace();
+                }}
+                onCancel={() => setConfirmReplace(false)}
+            />
         </div>
     );
 }

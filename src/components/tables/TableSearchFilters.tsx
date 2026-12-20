@@ -13,7 +13,7 @@ export const pageSizeOptions = [
 
 export const statusFilterOptions = [
   { value: "all", label: "All status" },
-  { value: "1", label: "Actived" },
+  { value: "1", label: "Active" },
   { value: "2", label: "Inactive" },
 ];
 
@@ -35,22 +35,25 @@ const TableSearchFilters: FC<TableSearchFiltersProps> = ({
   onPageSizeChange,
 }) => {
   return (
-    <div className="flex items-center justify-between gap-4">
-      <Input
-        type="text"
-        placeholder="Search by request code or promotion name..."
-        value={search}
-        onChange={onSearchChange}
-      />
-      <div className="flex items-center gap-2 shrink-0">
-        <div className="w-36">
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+      <div className="w-full sm:w-auto">
+        <Input
+          type="text"
+          placeholder="Search code or name"
+          aria-label="Search requests by code or promotion name"
+          value={search}
+          onChange={onSearchChange}
+        />
+      </div>
+      <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center sm:shrink-0">
+        <div className="sm:w-36">
           <Select
             options={statusFilterOptions}
             defaultValue={statusFilter}
             onChange={onStatusFilter}
           />
         </div>
-        <div className="w-36">
+        <div className="sm:w-36">
           <Select
             options={pageSizeOptions}
             defaultValue={String(pageSize)}

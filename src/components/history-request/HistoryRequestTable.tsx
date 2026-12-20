@@ -17,16 +17,13 @@ import { EyeIcon } from "@/icons";
 import { useModal } from "@/hooks/useModal";
 import RequestViewModal from "@/components/history-request/RequestViewModal";
 import useAuth from "@/hooks/useAuth";
+import { startBadge, endBadge } from "@/lib/utils/requestDateBadge";
+import RequestMobileCard, { requestStatusColor } from "@/components/common/RequestMobileCard";
 
-const statusBadgeColor = (name: string): "success" | "warning" | "error" | "info" => {
-    const n = name.toLowerCase();
-    if (n === "actived" || n === "active" || n === "approved") return "success";
-    if (n === "inactive" || n === "rejected") return "error";
-    if (n === "pending") return "warning";
-    return "info";
-};
+const statusBadgeColor = requestStatusColor;
 
 import TableSkeleton from "@/components/common/TableSkeleton";
+import { statusLabel } from "@/lib/utils/statusLabel";
 
 export default function HistoryRequestTable() {
     const { user, loading: authLoading } = useAuth();
@@ -48,7 +45,7 @@ export default function HistoryRequestTable() {
 
     const statusFilterOptions = [
         { value: "all", label: "All status" },
-        { value: "1", label: "Actived" },
+        { value: "1", label: "Active" },
         { value: "2", label: "Inactive" },
     ];
 
@@ -67,14 +64,6 @@ export default function HistoryRequestTable() {
         currentPage * itemsPerPage
     );
 
-
-    const daysFromNow = (dateStr: string) =>
-        Math.round(
-            (new Date(dateStr).setHours(0, 0, 0, 0) -
-                new Date().setHours(0, 0, 0, 0)) /
-            (1000 * 60 * 60 * 24)
-        );
-
     const handleViewDetail = (req: any) => {
         setSelectedReq(req);
         openModal();
@@ -82,19 +71,22 @@ export default function HistoryRequestTable() {
 
     return (
         <div>
-            <div className="rounded-xl border border-gray-200 bg-white dark:border-white/[0.05] dark:bg-white/[0.03]">
-                <div className="p-4 flex items-center justify-between gap-4">
-                    <Input
-                        type="text"
-                        placeholder="Search..."
-                        className="border px-3 py-2 rounded"
-                        defaultValue={search}
-                        onChange={(e) => {
-                            setSearch(e.target.value);
-                            setCurrentPage(1);
-                        }}
-                    />
-                    <div className="w-36 shrink-0">
+            <div className="lg:rounded-xl lg:border lg:border-gray-200 lg:bg-white lg:dark:border-white/[0.05] lg:dark:bg-white/[0.03]">
+                <div className="pb-4 lg:p-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+                    <div className="w-full sm:w-auto">
+                        <Input
+                            type="text"
+                            placeholder="Search code or name"
+                            aria-label="Search my requests by code or promotion name"
+                            className="border px-3 py-2 rounded"
+                            defaultValue={search}
+                            onChange={(e) => {
+                                setSearch(e.target.value);
+                                setCurrentPage(1);
+                            }}
+                        />
+                    </div>
+                    <div className="w-full sm:w-36 sm:shrink-0">
                         <Select
                             options={statusFilterOptions}
                             defaultValue="1"
@@ -105,7 +97,27 @@ export default function HistoryRequestTable() {
                         />
                     </div>
                 </div>
-                <div className="max-w-full max-h-[65vh] overflow-x-auto overflow-y-auto">
+                {/* Phones/tablets: one card per request (two columns from 768px) */}
+                <ul className="space-y-3 md:grid md:grid-cols-2 md:gap-3 md:space-y-0 lg:hidden" aria-label="My promotion requests">
+                    {paginatedData.length === 0 ? (
+                        <li className="md:col-span-2 rounded-xl border border-dashed border-gray-200 px-4 py-10 text-center dark:border-white/[0.08]">
+                            <p className="text-sm font-semibold text-gray-700 dark:text-gray-300">No requests found</p>
+                            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">Try changing the status filter or search keyword.</p>
+                        </li>
+                    ) : (
+                        paginatedData.map((req) => (
+                            <li key={req.reqid}>
+                                <RequestMobileCard
+                                    req={req}
+                                    itemCount={Array.isArray(req.promotiondetail) ? req.promotiondetail.length : null}
+                                    onOpen={() => handleViewDetail(req)}
+                                />
+                            </li>
+                        ))
+                    )}
+                </ul>
+
+                <div className="hidden lg:block max-w-full max-h-[65vh] overflow-x-auto overflow-y-auto">
                     <div className="min-w-[880px]">
                         <Table>
                             <TableHeader className="sticky top-0 z-10 bg-white dark:bg-gray-900 border-b border-gray-100 dark:border-white/[0.05]">
@@ -153,50 +165,51 @@ export default function HistoryRequestTable() {
                                     </TableRow>
                                 ) : (
                                     paginatedData.map((req) => {
-                                        const startDays = daysFromNow(req.startdate);
-                                        const endDays = daysFromNow(req.enddate);
-                                        const isEndedOrInactive = endDays <= 0 || req.stt?.name?.toLowerCase() === "inactive";
+                                        const start = startBadge(req);
+                                        const end = endBadge(req);
                                         return (
-                                            <TableRow className="hover:bg-gray-50/80 dark:hover:bg-white/[0.02] transition-colors" key={req.reqid}>
+                                            <TableRow
+                                                className="hover:bg-gray-50/80 dark:hover:bg-white/[0.02] transition-colors cursor-pointer"
+                                                key={req.reqid}
+                                                onClick={() => {
+                                                    // Selecting text (e.g. to copy a code) should not open the detail.
+                                                    if (!window.getSelection()?.toString()) handleViewDetail(req);
+                                                }}
+                                            >
                                                 <TableCell className="px-5 py-3 w-[190px] max-w-[190px] text-gray-500 text-start text-theme-sm dark:text-gray-400">
-                                                    {req.requestcode}
+                                                    <span className="block">{req.requestcode}</span>
+                                                    {Array.isArray(req.promotiondetail) && (
+                                                        <span className="block text-theme-xs text-gray-500 dark:text-gray-400">
+                                                            {req.promotiondetail.length} item{req.promotiondetail.length !== 1 ? "s" : ""}
+                                                        </span>
+                                                    )}
                                                 </TableCell>
-                                                <TableCell className="px-5 py-3 text-gray-500 text-start text-theme-sm dark:text-gray-400">
+                                                <TableCell className="px-5 py-3 text-start text-theme-sm text-gray-700 dark:text-gray-300">
                                                     {req.promotionname}
                                                 </TableCell>
-                                                <TableCell className="px-5 py-4 sm:px-6 text-start">
-                                                    <div className="flex items-center gap-3">
-                                                        <div>
-                                                            <span className="block text-gray-500 text-theme-xs dark:text-gray-400">
-                                                                {req.employees?.fullname}
-                                                            </span>
-                                                            <span className="block text-gray-500 text-theme-xs dark:text-gray-400">
-                                                                {req.department?.deptname}
-                                                            </span>
-                                                        </div>
-                                                    </div>
+                                                <TableCell className="px-5 py-3 text-start text-theme-sm">
+                                                    <span className="text-gray-700 dark:text-gray-300">{req.employees?.fullname}</span>
+                                                    {req.department?.deptname && (
+                                                        <span className="text-gray-500 dark:text-gray-400"> · {req.department.deptname}</span>
+                                                    )}
                                                 </TableCell>
                                                 <TableCell className="px-5 py-3 text-gray-500 text-start text-theme-sm dark:text-gray-400 whitespace-nowrap">
                                                     <span className="block text-gray-500 text-theme-xs dark:text-gray-400 mb-1">
                                                         {req.startdate}
                                                     </span>
-                                                    <Badge color={startDays > 1 ? "success" : startDays === 1 ? "warning" : isEndedOrInactive ? "error" : "info"}>
-                                                        {startDays > 1 ? `Starts in ${startDays} days` : startDays === 1 ? "Starts tomorrow" : isEndedOrInactive ? "Started" : "Active"}
-                                                    </Badge>
+                                                    <Badge color={start.color}>{start.label}</Badge>
                                                 </TableCell>
                                                 <TableCell className="px-5 py-3 text-gray-500 text-start text-theme-sm dark:text-gray-400 whitespace-nowrap">
                                                     <span className="block text-gray-500 text-theme-xs dark:text-gray-400 mb-1">
                                                         {req.enddate}
                                                     </span>
-                                                    <Badge color={endDays > 1 ? "success" : endDays === 1 ? "warning" : "error"}>
-                                                        {endDays > 1 ? `Ends in ${endDays} days` : endDays === 1 ? "Ends tomorrow" : "Ended"}
-                                                    </Badge>
+                                                    <Badge color={end.color}>{end.label}</Badge>
                                                 </TableCell>
 
                                                 <TableCell className="px-5 py-3 text-start">
                                                     {req.stt ? (
                                                         <Badge color={statusBadgeColor(req.stt.name)}>
-                                                            {req.stt.name.charAt(0).toUpperCase() + req.stt.name.slice(1)}
+                                                            {statusLabel(req.stt.name)}
                                                         </Badge>
                                                     ) : (
                                                         <span className="text-gray-400 text-theme-xs">—</span>
@@ -207,7 +220,10 @@ export default function HistoryRequestTable() {
                                                         type="button"
                                                         aria-label="View request detail"
                                                         className="relative inline-flex items-center justify-center rounded-lg p-1.5 text-gray-500 hover:bg-gray-100 hover:text-gray-800 dark:text-gray-400 dark:hover:bg-white/[0.06] dark:hover:text-white transition-colors group cursor-pointer"
-                                                        onClick={() => handleViewDetail(req)}
+                                                        onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            handleViewDetail(req);
+                                                        }}
                                                     >
                                                         <EyeIcon />
                                                         <span className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 text-xs text-white bg-gray-800 dark:bg-gray-700 rounded whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-10">

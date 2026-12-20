@@ -10,13 +10,21 @@ import { supabase } from "@/lib/supabase/supabaseClient";
 import { FileText, Paperclip, X } from "lucide-react";
 import { toast } from "sonner";
 
+export type RequestFieldErrors = {
+    promotionname?: string;
+    startdate?: string;
+    enddate?: string;
+};
+
 type RequestProps = {
     value: any;
     onChange: (val: any) => void;
     refreshTrigger?: number;
+    /** Field messages shown under each field after a failed submit. */
+    errors?: RequestFieldErrors;
 };
 
-export default function RequestInputs({ value, onChange, refreshTrigger = 0 }: RequestProps) {
+export default function RequestInputs({ value, onChange, refreshTrigger = 0, errors = {} }: RequestProps) {
     const { profile } = useProfile();
     const [previewCode, setPreviewCode] = useState("Generating...");
 
@@ -68,8 +76,9 @@ export default function RequestInputs({ value, onChange, refreshTrigger = 0 }: R
                 {/* REQUEST CODE */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                        <Label>Request code</Label>
+                        <Label htmlFor="request-code">Request code</Label>
                         <Input
+                            id="request-code"
                             type="text"
                             disabled
                             value={previewCode}
@@ -78,9 +87,10 @@ export default function RequestInputs({ value, onChange, refreshTrigger = 0 }: R
                     </div>
 
                     <div>
-                        <Label>Date created</Label>
+                        <Label htmlFor="date-created">Date created</Label>
                         <Input
-                            type="date"
+                            id="date-created"
+                            type="text"
                             disabled
                             value={new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Ho_Chi_Minh" })}
                         />
@@ -89,11 +99,14 @@ export default function RequestInputs({ value, onChange, refreshTrigger = 0 }: R
 
                 {/* PROMOTION NAME */}
                 <div>
-                    <Label>Promotion name</Label>
+                    <Label htmlFor="promotion-name">Promotion name</Label>
                     <Input
+                        id="promotion-name"
                         placeholder="Enter promotion name"
                         value={value?.promotionname || ""}
                         onChange={(e) => handleChange("promotionname", e.target.value)}
+                        error={!!errors.promotionname}
+                        hint={errors.promotionname}
                     />
                 </div>
 
@@ -104,6 +117,7 @@ export default function RequestInputs({ value, onChange, refreshTrigger = 0 }: R
                             id="start-date"
                             label="Start date"
                             placeholder="Select a date"
+                            error={errors.startdate}
                             onChange={(_dates, dateStr) => handleChange("startdate", dateStr)}
                         />
                     </div>
@@ -113,6 +127,7 @@ export default function RequestInputs({ value, onChange, refreshTrigger = 0 }: R
                             id="end-date"
                             label="End date"
                             placeholder="Select a date"
+                            error={errors.enddate}
                             onChange={(_dates, dateStr) => handleChange("enddate", dateStr)}
                         />
                     </div>
@@ -121,7 +136,7 @@ export default function RequestInputs({ value, onChange, refreshTrigger = 0 }: R
                 {/* REQUESTER + DEPARTMENT */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pb-4">
                     <div>
-                        <Label>Requester</Label>
+                        <Label htmlFor="requester-name">Requester</Label>
                         <input // Requester ID (hidden, for DB)
                             hidden
                             type="text"
@@ -130,6 +145,7 @@ export default function RequestInputs({ value, onChange, refreshTrigger = 0 }: R
                             onChange={(e) => handleChange("requester", e.target.value)}
                         />
                         <Input
+                            id="requester-name"
                             type="text"
                             placeholder="Enter name"
                             value={profile?.fullname}
@@ -139,8 +155,9 @@ export default function RequestInputs({ value, onChange, refreshTrigger = 0 }: R
                     </div>
 
                     <div>
-                        <Label>Department</Label>
+                        <Label htmlFor="department-name">Department</Label>
                         <Input
+                            id="department-name"
                             type="text"
                             placeholder="Enter name"
                             value={profile?.department.deptname || ""}
@@ -159,14 +176,14 @@ export default function RequestInputs({ value, onChange, refreshTrigger = 0 }: R
 
                 {/* ATTACH PROPOSAL FILES (.PDF, MAX 10) */}
                 <div className="pt-4 border-t border-gray-100 dark:border-white/[0.07]">
-                    <div className="flex items-center justify-between mb-2">
+                    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 mb-2">
                         <div className="flex items-center gap-2">
-                            <Label>Proposal Documents (.pdf)</Label>
-                            <span className="text-xs px-2 py-0.5 rounded-full bg-brand-50 text-brand-600 dark:bg-brand-950/40 dark:text-brand-400 font-medium">
+                            <Label className="mb-0">Proposal Documents (.pdf)</Label>
+                            <span className="whitespace-nowrap text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-700 dark:bg-white/[0.06] dark:text-gray-300 font-medium">
                                 {(value?.proposalFiles?.length || (value?.proposalFile ? 1 : 0))}/10 files
                             </span>
                         </div>
-                        <span className="text-xs text-gray-400">Up to 10 files · Max 25MB each</span>
+                        <span className="text-xs text-gray-500 dark:text-gray-400">Up to 10 files · Max 25MB each</span>
                     </div>
 
                     {/* Files list if any selected */}
@@ -175,7 +192,7 @@ export default function RequestInputs({ value, onChange, refreshTrigger = 0 }: R
                             {(value?.proposalFiles || (value?.proposalFile ? [value.proposalFile] : [])).map((file: File, fIdx: number) => (
                                 <div
                                     key={fIdx}
-                                    className="flex items-center justify-between px-3.5 py-2.5 bg-red-50/50 dark:bg-red-950/20 border border-red-200 dark:border-red-900/40 rounded-xl"
+                                    className="flex items-center justify-between px-3.5 py-2.5 bg-gray-50 dark:bg-white/[0.03] border border-gray-200 dark:border-white/[0.08] rounded-xl"
                                 >
                                     <div className="flex items-center gap-2.5 overflow-hidden">
                                         <div className="p-1.5 bg-red-100 dark:bg-red-900/50 text-red-600 dark:text-red-400 rounded-lg shrink-0">

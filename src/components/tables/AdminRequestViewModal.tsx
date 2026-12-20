@@ -15,14 +15,14 @@ import {
     POSVerifyDiffRow,
     type PosFilter,
 } from "@/components/pos-verify/POSVerify";
-import { useVoucherify } from "@/hooks/useVoucherify";
-import VoucherifyStatusBadge from "@/components/voucherify/VoucherifyStatusBadge";
-import VoucherifyPushModal from "@/components/voucherify/VoucherifyPushModal";
-import type { DiscountMetadata } from "@/types/discount-metadata";
 import { formatCurrency } from "@/lib/utils/formatCurrency";
 import DescriptionCell from "@/components/common/DescriptionCell";
 import ProposalAttachmentCard from "@/components/common/ProposalAttachmentCard";
 import RequestStatusSwitch from "@/components/common/RequestStatusSwitch";
+import DetailSortToggle, { type DetailViewSort } from "@/components/common/DetailSortToggle";
+import { sortByItemcode, sortBySavedOrder } from "@/lib/utils/detailOrder";
+import { statusLabel } from "@/lib/utils/statusLabel";
+import ConfirmDialog from "@/components/ui/confirm/ConfirmDialog";
 
 const formatVNDateTime = (dateStr: string | null | undefined) => {
     if (!dateStr) return "-";
@@ -41,29 +41,15 @@ type Props = {
 export default function AdminRequestViewModal({ isOpen, onClose, request, onStatusChange }: Props) {
     const [statusChanging, setStatusChanging] = useState(false);
     const [isSendingMail, setIsSendingMail] = useState(false);
+    const [confirmResend, setConfirmResend] = useState(false);
     const [localSttId, setLocalSttId] = useState<number | null>(null);
     const [statusOptions, setStatusOptions] = useState<StatusOption[]>([]);
     const [details, setDetails] = useState<any[]>([]);
     const [expandedDiff, setExpandedDiff] = useState<number | null>(null);
     const [posFilter, setPosFilter] = useState<PosFilter>(null);
     const [proposals, setProposals] = useState<any[]>([]);
-
-    const {
-        pushing,
-        isDeleting,
-        fetchHistory,
-        getLatestSuccess,
-        pushCampaign,
-        deleteCampaign,
-        fetchTemplates,
-        searchProducts,
-    } = useVoucherify();
-
-    const [voucherifyItem, setVoucherifyItem] = useState<{
-        reqdtlid: number; reqid: number; itemname: string;
-        startdate?: string; enddate?: string; price?: number | null;
-        initialMetadata?: DiscountMetadata | null;
-    } | null>(null);
+    // View-only sort (Dashboard cannot reorder; reordering is done in My Request → Edit).
+    const [viewSort, setViewSort] = useState<DetailViewSort>("saved");
 
     const {
         results: verifyResults,
@@ -109,6 +95,7 @@ export default function AdminRequestViewModal({ isOpen, onClose, request, onStat
 
     // Lazy fetch promotiondetail khi modal mở; reset POS state khi đổi request
     useEffect(() => {
+        setViewSort("saved");
         if (!isOpen || !request?.reqid) {
             setDetails([]);
             resetVerify();
@@ -121,13 +108,15 @@ export default function AdminRequestViewModal({ isOpen, onClose, request, onStat
         setPosFilter(null);
         supabase
             .from("promotiondetail")
-            .select("reqdtlid, itemcode, itemname, description, itemtype, discount, price, startdate, enddate, servicetype, notes, discount_metadata(metadata)")
+            .select("reqdtlid, sortorder, itemcode, itemname, description, itemtype, discount, price, startdate, enddate, servicetype, notes, discount_metadata(metadata)")
             .eq("reqid", request.reqid)
-            .then(({ data }) => {
-                const rows = data ?? [];
-                setDetails(rows);
-                rows.filter((d) => d.itemtype === "discount" && d.reqdtlid)
-                    .forEach((d) => fetchHistory(d.reqdtlid));
+            .then(({ data, error }) => {
+                if (error) {
+                    toast.error(`Could not load promotion items: ${error.message}`, { position: "top-center" });
+                    setDetails([]);
+                    return;
+                }
+                setDetails(sortBySavedOrder(data));
             });
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isOpen, request?.reqid]);
@@ -153,7 +142,7 @@ export default function AdminRequestViewModal({ isOpen, onClose, request, onStat
             await onStatusChange(request.reqid, sttId);
             setLocalSttId(sttId);
             const opt = statusOptions.find((s) => s.id === sttId);
-            toast.success(`Status updated to "${opt?.name ?? sttId}"`, { position: "top-center" });
+            toast.success(`Status updated to "${opt ? statusLabel(opt.name) : sttId}"`, { position: "top-center" });
         } catch (err: any) {
             toast.error(err.message ?? "Failed to update status", { position: "top-center" });
         } finally {
@@ -161,8 +150,9 @@ export default function AdminRequestViewModal({ isOpen, onClose, request, onStat
         }
     };
 
+    // Sends a real email to everyone on the notification list: ask first (confirmResend dialog).
     const handleSendNotification = async () => {
-        if (!request?.reqid) return;
+        if (!request?.reqid || isSendingMail) return;
         setIsSendingMail(true);
         try {
             const res = await fetch("/api/requests/send-notification", {
@@ -212,9 +202,11 @@ export default function AdminRequestViewModal({ isOpen, onClose, request, onStat
     const currentStatus = statusOptions.find((s) => s.id === localSttId);
 
     const hasVerifyResults = verifyResults.length > 0;
-    const totalCols = hasVerifyResults ? 12 : 11;
+    const totalCols = hasVerifyResults ? 11 : 10;
 
-    const filteredDetails = details.filter((item) => {
+    const sortedDetails = viewSort === "itemcode" ? sortByItemcode(details) : details;
+
+    const filteredDetails = sortedDetails.filter((item) => {
         if (!posFilter || !hasVerifyResults) return true;
         if (item.itemtype !== "combo") return true;
         const posResult = item.reqdtlid ? verifyMap.get(item.reqdtlid) : undefined;
@@ -225,10 +217,10 @@ export default function AdminRequestViewModal({ isOpen, onClose, request, onStat
 
     return (
         <>
-            <Modal isOpen={isOpen} onClose={onClose} className="max-w-[1500px] w-[95vw] max-h-[90vh] flex flex-col p-0">
+            <Modal isOpen={isOpen} onClose={onClose} className="max-w-[min(1500px,95vw)] max-h-[90vh] flex flex-col p-0">
 
                 {/* Fixed Header */}
-                <div className="flex-shrink-0 px-6 pr-16 lg:px-8 lg:pr-20 pt-6 pb-4 border-b border-gray-100 dark:border-white/[0.07]">
+                <div className="flex-shrink-0 px-4 pr-14 sm:px-6 sm:pr-16 lg:px-8 lg:pr-20 pt-5 sm:pt-6 pb-4 border-b border-gray-100 dark:border-white/[0.07]">
                     <div className="flex flex-wrap items-center justify-between mb-2.5 gap-3">
                         <span className="text-xs font-semibold uppercase tracking-widest text-brand-500 dark:text-brand-400">
                             {request.requestcode}
@@ -248,7 +240,7 @@ export default function AdminRequestViewModal({ isOpen, onClose, request, onStat
                 </div>
 
                 {/* Scrollable Body */}
-                <div className="flex-1 overflow-y-auto min-h-0 px-6 lg:px-8 py-6">
+                <div className="flex-1 overflow-y-auto min-h-0 px-4 sm:px-6 lg:px-8 py-5 sm:py-6">
 
                     {/* Info Cards */}
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 mb-6">
@@ -261,7 +253,7 @@ export default function AdminRequestViewModal({ isOpen, onClose, request, onStat
                             { label: "Updated at", value: formatVNDateTime(request.updateat) },
                         ].map(({ label, value }) => (
                             <div key={label} className="rounded-xl border border-gray-100 dark:border-white/[0.07] bg-gray-50 dark:bg-white/[0.03] px-4 py-3">
-                                <p className="text-xs text-gray-400 dark:text-gray-500 mb-1">{label}</p>
+                                <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">{label}</p>
                                 <p className="text-sm font-medium text-gray-700 dark:text-gray-300">{value ?? "-"}</p>
                             </div>
                         ))}
@@ -286,20 +278,25 @@ export default function AdminRequestViewModal({ isOpen, onClose, request, onStat
 
                     {/* Promotion Items Table */}
                     <div className="rounded-xl border border-gray-100 dark:border-white/[0.07] overflow-hidden">
-                        <div className="px-4 py-3 border-b border-gray-100 dark:border-white/[0.07] bg-gray-50 dark:bg-white/[0.03] flex items-center justify-between gap-2">
-                            <p className="text-sm font-semibold text-gray-700 dark:text-gray-300">
+                        <div className="px-4 py-3 border-b border-gray-100 dark:border-white/[0.07] bg-gray-50 dark:bg-white/[0.03] flex flex-wrap items-center justify-between gap-2">
+                            <p className="text-base font-semibold text-gray-800 dark:text-white/90">
                                 Promotion Items
                                 <span className="ml-2 text-xs font-normal text-gray-400">
                                     ({details.length} item{details.length !== 1 ? "s" : ""})
                                 </span>
                             </p>
-                            {details.some((d) => d.itemtype === "combo") && (
-                                <POSVerifyButton
-                                    onClick={handleVerifyPOS}
-                                    loading={verifying}
-                                    disabled={details.length === 0}
-                                />
-                            )}
+                            <div className="flex flex-wrap items-center justify-end gap-2">
+                                {details.length > 1 && (
+                                    <DetailSortToggle value={viewSort} onChange={setViewSort} />
+                                )}
+                                {details.some((d) => d.itemtype === "combo") && (
+                                    <POSVerifyButton
+                                        onClick={handleVerifyPOS}
+                                        loading={verifying}
+                                        disabled={details.length === 0}
+                                    />
+                                )}
+                            </div>
                         </div>
 
                         {verifyError && (
@@ -322,11 +319,10 @@ export default function AdminRequestViewModal({ isOpen, onClose, request, onStat
                                 <thead>
                                     <tr className="border-b border-gray-100 dark:border-white/[0.07]">
                                         {["No.", "Item Code", "Item Name", "Description", "Service Type", "Discount", "Price", "Start", "End", "Notes"].map((h) => (
-                                            <th key={h} className="px-4 py-2.5 text-left text-xs font-medium text-gray-400 dark:text-gray-500 whitespace-nowrap">{h}</th>
+                                            <th key={h} className="px-4 py-2.5 text-left text-xs font-medium text-gray-500 dark:text-gray-400 whitespace-nowrap">{h}</th>
                                         ))}
-                                        <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-400 dark:text-gray-500 whitespace-nowrap">Voucherify</th>
                                         {hasVerifyResults && (
-                                            <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-400 dark:text-gray-500 whitespace-nowrap">POS Status</th>
+                                            <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500 dark:text-gray-400 whitespace-nowrap">POS Status</th>
                                         )}
                                     </tr>
                                 </thead>
@@ -358,34 +354,6 @@ export default function AdminRequestViewModal({ isOpen, onClose, request, onStat
                                                         <td className="px-4 py-3 text-gray-500 dark:text-gray-400 whitespace-nowrap">{item.startdate || "-"}</td>
                                                         <td className="px-4 py-3 text-gray-500 dark:text-gray-400 whitespace-nowrap">{item.enddate || "-"}</td>
                                                         <td className="px-4 py-3 text-gray-500 dark:text-gray-400">{item.notes || "-"}</td>
-                                                        <td className="px-4 py-3">
-                                                            {item.itemtype === "discount" && item.reqdtlid ? (
-                                                                <VoucherifyStatusBadge
-                                                                    latestPush={getLatestSuccess(item.reqdtlid)}
-                                                                    isDeleting={isDeleting}
-                                                                    onDeleteClick={async (pushId, campaignId) => {
-                                                                        try {
-                                                                            await deleteCampaign(pushId, campaignId, item.reqdtlid);
-                                                                        } catch (err: any) {
-                                                                            toast.error(err.message ?? "Failed to delete campaign");
-                                                                        }
-                                                                    }}
-                                                                    onPushClick={() =>
-                                                                        setVoucherifyItem({
-                                                                            reqdtlid: item.reqdtlid,
-                                                                            reqid: request.reqid,
-                                                                            itemname: item.itemname,
-                                                                            startdate: item.startdate ?? undefined,
-                                                                            enddate: item.enddate ?? undefined,
-                                                                            price: item.price ?? null,
-                                                                            initialMetadata: item.discount_metadata?.metadata ?? null,
-                                                                        })
-                                                                    }
-                                                                />
-                                                            ) : (
-                                                                <span className="text-xs text-gray-300 dark:text-gray-600">—</span>
-                                                            )}
-                                                        </td>
                                                         {hasVerifyResults && (
                                                             <td className="px-4 py-3">
                                                                 <POSVerifyStatusCell
@@ -414,34 +382,39 @@ export default function AdminRequestViewModal({ isOpen, onClose, request, onStat
                 </div>
 
                 {/* Fixed Footer */}
-                <div className="flex-shrink-0 flex justify-between items-center px-6 lg:px-8 py-4 border-t border-gray-100 dark:border-white/[0.07]">
-                    <div className="flex items-center gap-3">
+                <div className="flex-shrink-0 flex flex-wrap justify-between items-center gap-2 px-4 sm:px-6 lg:px-8 py-4 border-t border-gray-100 dark:border-white/[0.07]">
+                    <div className="flex items-center gap-2 sm:gap-3">
                         <button
+                            aria-label="Export to Excel"
                             onClick={() =>
-                                exportRequestToExcel(request, details).catch((err) =>
+                                exportRequestToExcel(request, sortedDetails).catch((err) =>
                                     toast.error(err.message ?? "Export failed", { position: "top-center" })
                                 )
                             }
-                            className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 dark:bg-transparent dark:text-gray-300 dark:border-white/[0.1] dark:hover:bg-white/[0.05] transition-colors cursor-pointer"
+                            className="inline-flex items-center gap-2 px-3 sm:px-4 py-2.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 dark:bg-transparent dark:text-gray-300 dark:border-white/[0.1] dark:hover:bg-white/[0.05] transition-colors cursor-pointer"
                         >
-                            <FileIcon /> Export to Excel
+                            <FileIcon />
+                            <span className="sm:hidden">Excel</span>
+                            <span className="hidden sm:inline">Export to Excel</span>
                         </button>
 
                         <button
                             disabled={isSendingMail}
-                            onClick={handleSendNotification}
-                            className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-brand-600 bg-brand-50 border border-brand-200 rounded-lg hover:bg-brand-100 dark:bg-brand-500/10 dark:text-brand-400 dark:border-brand-500/20 dark:hover:bg-brand-500/20 transition-colors disabled:opacity-60 cursor-pointer"
+                            onClick={() => setConfirmResend(true)}
+                            className="inline-flex items-center gap-2 px-3 sm:px-4 py-2.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 dark:bg-transparent dark:text-gray-300 dark:border-white/[0.1] dark:hover:bg-white/[0.05] transition-colors disabled:opacity-60 cursor-pointer"
                             title="Gửi lại email thông báo cho danh sách người nhận"
                         >
                             {isSendingMail ? (
                                 <>
-                                    <div className="w-4 h-4 border-2 border-brand-500 border-t-transparent rounded-full animate-spin" />
-                                    <span>Sending Email...</span>
+                                    <div className="w-4 h-4 border-2 border-gray-500 border-t-transparent rounded-full animate-spin" />
+                                    <span className="sm:hidden">Sending…</span>
+                                    <span className="hidden sm:inline">Sending Email...</span>
                                 </>
                             ) : (
                                 <>
                                     <MailIcon />
-                                    Resend Email
+                                    <span className="sm:hidden">Resend</span>
+                                    <span className="hidden sm:inline">Resend Email</span>
                                 </>
                             )}
                         </button>
@@ -455,15 +428,17 @@ export default function AdminRequestViewModal({ isOpen, onClose, request, onStat
                 </div>
             </Modal>
 
-            <VoucherifyPushModal
-                isOpen={!!voucherifyItem}
-                onClose={() => setVoucherifyItem(null)}
-                item={voucherifyItem}
-                initialMetadata={voucherifyItem?.initialMetadata}
-                pushing={pushing}
-                pushCampaign={pushCampaign}
-                fetchTemplates={fetchTemplates}
-                searchProducts={searchProducts}
+            <ConfirmDialog
+                isOpen={confirmResend}
+                tone="default"
+                title="Resend notification email?"
+                description={`The email for ${request?.requestcode ?? "this request"} will be sent again to everyone on the notification list.`}
+                confirmLabel="Send email"
+                onConfirm={() => {
+                    setConfirmResend(false);
+                    void handleSendNotification();
+                }}
+                onCancel={() => setConfirmResend(false)}
             />
         </>
     );

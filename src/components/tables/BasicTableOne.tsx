@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
+import { toast } from "sonner";
 import { supabase } from "@/lib/supabase/supabaseClient";
 import { useAuthContext } from "@/context/AuthContext";
 import {
@@ -19,20 +20,18 @@ import AdminRequestViewModal from "./AdminRequestViewModal";
 import ColumnDateFilterPopover, { DateFilterValue } from "./ColumnDateFilterPopover";
 import TableScopeFilters, { Tab, DeptOption } from "./TableScopeFilters";
 import TableSearchFilters from "./TableSearchFilters";
+import { statusLabel } from "@/lib/utils/statusLabel";
+import { startBadge, endBadge } from "@/lib/utils/requestDateBadge";
+import RequestMobileCard, { RequestMobileCardSkeleton, requestStatusColor } from "@/components/common/RequestMobileCard";
 
-const statusBadgeColor = (name: string): "success" | "warning" | "error" | "info" => {
-  const n = name.toLowerCase();
-  if (n === "approved" || n === "actived" || n === "active") return "success";
-  if (n === "rejected" || n === "inactive") return "error";
-  if (n === "pending") return "warning";
-  return "info";
-};
+/** Number of detail rows from the embedded `promotiondetail(count)`; null when not loaded. */
+function itemCount(req: { promotiondetail?: { count?: number }[] | null }): number | null {
+  const embedded = req.promotiondetail;
+  if (!Array.isArray(embedded)) return null;
+  return typeof embedded[0]?.count === "number" ? embedded[0].count : embedded.length;
+}
 
-const daysFromNow = (dateStr: string) =>
-  Math.round(
-    (new Date(dateStr).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) /
-    (1000 * 60 * 60 * 24)
-  );
+const statusBadgeColor = requestStatusColor;
 
 const getLocalDateString = (d: Date = new Date()) => {
   const year = d.getFullYear();
@@ -72,6 +71,7 @@ export default function BasicTableOne() {
   // ── Data ──
   const [requests, setRequests] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [totalCount, setTotalCount] = useState(0);
 
   // ── Filters ──
@@ -122,15 +122,18 @@ export default function BasicTableOne() {
          proposals, proposal_file_id, proposal_file_name, proposal_url,
          department(deptname, deptcode),
          employees:employees!request_requester_fkey(fullname),
-         stt:status(id, name)`,
+         stt:status(id, name),
+         promotiondetail(count)`,
         { count: "exact" }
       )
       .order("reqid", { ascending: false })
       .range(offset, offset + params.pageSize - 1);
 
     if (params.search.trim()) {
-      const t = params.search.trim();
-      query = query.or(`requestcode.ilike.%${t}%,promotionname.ilike.%${t}%`);
+      // Quote the value so commas/brackets in the search text don't break PostgREST's or() syntax.
+      const t = params.search.trim().replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+      const pattern = `"%${t}%"`;
+      query = query.or(`requestcode.ilike.${pattern},promotionname.ilike.${pattern}`);
     }
 
     if (params.statusFilter !== "all") {
@@ -190,7 +193,16 @@ export default function BasicTableOne() {
       }
     }
 
-    const { data, count } = await query;
+    const { data, count, error } = await query;
+    if (error) {
+      // Keep the rows already on screen; tell the user instead of showing "No requests found".
+      console.error("[Dashboard] Failed to load requests:", error);
+      setLoadError(error.message);
+      toast.error(`Could not load requests: ${error.message}`, { position: "top-center" });
+      setLoading(false);
+      return;
+    }
+    setLoadError(null);
     setRequests(data ?? []);
     setTotalCount(count ?? 0);
     setLoading(false);
@@ -488,7 +500,7 @@ export default function BasicTableOne() {
   return (
     <div>
       {/* Filter bar */}
-      <div className="p-4 space-y-3">
+      <div className="space-y-3 sm:p-4">
         {/* Row 1: Tabs, Dept, Requester, Active Badges */}
         <TableScopeFilters
           activeTab={activeTab}
@@ -526,7 +538,63 @@ export default function BasicTableOne() {
         />
       </div>
 
-      <div className="rounded-xl border border-gray-200 bg-white dark:border-white/[0.05] dark:bg-white/[0.03]">
+      {loadError && requests.length > 0 && !loading && (
+        <p role="status" className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300 sm:mx-4">
+          Could not refresh the list. Showing the previous results — the filters and page above may not match them.
+        </p>
+      )}
+
+      {/* Phones/tablets: date filters live in the table header on desktop, so show them here */}
+      <div className="mt-3 flex flex-wrap gap-2 sm:mt-0 sm:px-4 lg:hidden">
+        <ColumnDateFilterPopover
+          column="startdate"
+          label="Start date"
+          value={{ preset: startDatePreset, from: startDateFrom, to: startDateTo }}
+          onApply={handleStartDateFilter}
+          onReset={() => handleStartDateFilter({ preset: null, from: null, to: null })}
+          align="left"
+          showLabel
+        />
+        <ColumnDateFilterPopover
+          column="enddate"
+          label="End date"
+          value={{ preset: endDatePreset, from: endDateFrom, to: endDateTo }}
+          onApply={handleEndDateFilter}
+          onReset={() => handleEndDateFilter({ preset: null, from: null, to: null })}
+          align="left"
+          showLabel
+        />
+      </div>
+
+      {/* Phones/tablets: one card per request (two columns from 768px) */}
+      <ul className="mt-3 space-y-3 sm:px-4 md:grid md:grid-cols-2 md:gap-3 md:space-y-0 lg:hidden" aria-label="Promotion requests">
+        {loading ? (
+          <RequestMobileCardSkeleton />
+        ) : requests.length === 0 ? (
+          <li className="md:col-span-2 rounded-xl border border-dashed border-gray-200 px-4 py-10 text-center dark:border-white/[0.08]">
+            <p className="text-sm font-semibold text-gray-700 dark:text-gray-300">
+              {loadError ? "Could not load requests" : "No requests found"}
+            </p>
+            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+              {loadError
+                ? `Check your connection, then change a filter or reload the page. (${loadError})`
+                : "Try another search, status or date filter"}
+            </p>
+          </li>
+        ) : (
+          requests.map((req) => (
+            <li key={req.reqid}>
+              <RequestMobileCard
+                req={req}
+                itemCount={itemCount(req)}
+                onOpen={isAdmin ? () => handleViewDetail(req) : undefined}
+              />
+            </li>
+          ))
+        )}
+      </ul>
+
+      <div className="hidden lg:block rounded-xl border border-gray-200 bg-white dark:border-white/[0.05] dark:bg-white/[0.03]">
         {/* Table */}
         <div className="max-w-full max-h-[65vh] overflow-x-auto overflow-y-auto">
           <div className="min-w-[880px] min-h-[600px] flex flex-col justify-between">
@@ -535,13 +603,13 @@ export default function BasicTableOne() {
                 <TableRow>
                   <TableCell
                     isHeader
-                    className="px-5 py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400 w-[190px] max-w-[190px]"
+                    className="px-5 py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400 w-[190px] max-w-[190px] min-w-[140px]"
                   >
                     Request code
                   </TableCell>
                   <TableCell
                     isHeader
-                    className="px-5 py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400"
+                    className="px-5 py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400 min-w-[200px]"
                   >
                     Promotion name
                   </TableCell>
@@ -676,10 +744,12 @@ export default function BasicTableOne() {
                           </svg>
                         </div>
                         <p className="text-sm font-semibold text-gray-700 dark:text-gray-300">
-                          No requests found
+                          {loadError ? "Could not load requests" : "No requests found"}
                         </p>
                         <p className="text-xs text-gray-400 max-w-sm text-center">
-                          Try adjusting your search query, status preset, or date range filters
+                          {loadError
+                            ? `Check your connection, then change a filter or reload the page. (${loadError})`
+                            : "Try adjusting your search query, status preset, or date range filters"}
                         </p>
                       </div>
                     </TableCell>
@@ -687,54 +757,44 @@ export default function BasicTableOne() {
                 ) : (
                   <>
                     {requests.map((req) => {
-                      const startDays = daysFromNow(req.startdate);
-                      const endDays = daysFromNow(req.enddate);
+                      const start = startBadge(req);
+                      const end = endBadge(req);
+                      const count = itemCount(req);
                       return (
-                        <TableRow className="hover:bg-gray-50/80 dark:hover:bg-white/[0.02] transition-colors" key={req.reqid}>
+                        <TableRow
+                          className={`hover:bg-gray-50/80 dark:hover:bg-white/[0.02] transition-colors ${isAdmin ? "cursor-pointer" : ""}`}
+                          key={req.reqid}
+                          onClick={isAdmin ? () => { if (!window.getSelection()?.toString()) handleViewDetail(req); } : undefined}
+                        >
                           <TableCell className="px-5 py-3 w-[190px] max-w-[190px] text-gray-500 text-start text-theme-sm dark:text-gray-400">
-                            {req.requestcode}
+                            <span className="block">{req.requestcode}</span>
+                            {count !== null && (
+                              <span className="block text-theme-xs text-gray-500 dark:text-gray-400">
+                                {count} item{count !== 1 ? "s" : ""}
+                              </span>
+                            )}
                           </TableCell>
-                          <TableCell className="px-5 py-3 text-gray-500 text-start text-theme-sm dark:text-gray-400">
+                          <TableCell className="px-5 py-3 text-start text-theme-sm text-gray-700 dark:text-gray-300">
                             {req.promotionname}
                           </TableCell>
-                          <TableCell className="px-5 py-4 sm:px-6 text-start">
-                            <span className="block text-gray-500 text-theme-xs dark:text-gray-400">
-                              {req.employees?.fullname}
-                            </span>
-                            <span className="block text-gray-500 text-theme-xs dark:text-gray-400">
-                              {req.department?.deptname}
-                            </span>
+                          <TableCell className="px-5 py-3 text-start text-theme-sm">
+                            <span className="block whitespace-nowrap text-gray-700 dark:text-gray-300">{req.employees?.fullname}</span>
+                            {req.department?.deptname && (
+                              <span className="block text-theme-xs text-gray-500 dark:text-gray-400">{req.department.deptname}</span>
+                            )}
                           </TableCell>
                           <TableCell className="px-5 py-3 text-start whitespace-nowrap">
                             <span className="block text-gray-500 text-theme-xs dark:text-gray-400 mb-1">{req.startdate}</span>
-                            <Badge color={
-                              startDays > 1
-                                ? "success"
-                                : startDays === 1
-                                  ? "warning"
-                                  : endDays <= 0 || req.stt?.name?.toLowerCase() === "inactive"
-                                    ? "error"
-                                    : "info"
-                            }>
-                              {startDays > 1
-                                ? `Starts in ${startDays} days`
-                                : startDays === 1
-                                  ? "Starts tomorrow"
-                                  : endDays <= 0 || req.stt?.name?.toLowerCase() === "inactive"
-                                    ? "Started"
-                                    : "Active"}
-                            </Badge>
+                            <Badge color={start.color}>{start.label}</Badge>
                           </TableCell>
                           <TableCell className="px-5 py-3 text-start whitespace-nowrap">
                             <span className="block text-gray-500 text-theme-xs dark:text-gray-400 mb-1">{req.enddate}</span>
-                            <Badge color={endDays > 1 ? "success" : endDays === 1 ? "warning" : "error"}>
-                              {endDays > 1 ? `Ends in ${endDays} days` : endDays === 1 ? "Ends tomorrow" : "Ended"}
-                            </Badge>
+                            <Badge color={end.color}>{end.label}</Badge>
                           </TableCell>
                           <TableCell className="px-5 py-3 text-start">
                             {req.stt ? (
                               <Badge color={statusBadgeColor(req.stt.name)}>
-                                {req.stt.name.charAt(0).toUpperCase() + req.stt.name.slice(1)}
+                                {statusLabel(req.stt.name)}
                               </Badge>
                             ) : (
                               <span className="text-gray-400 text-theme-xs">—</span>
@@ -746,7 +806,10 @@ export default function BasicTableOne() {
                                 type="button"
                                 aria-label="View request detail"
                                 className="relative inline-flex items-center justify-center rounded-lg p-1.5 text-gray-500 hover:bg-gray-100 hover:text-gray-800 dark:text-gray-400 dark:hover:bg-white/[0.06] dark:hover:text-white transition-colors group cursor-pointer"
-                                onClick={() => handleViewDetail(req)}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleViewDetail(req);
+                                }}
                               >
                                 <EyeIcon />
                                 <span className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 text-xs text-white bg-gray-800 dark:bg-gray-700 rounded whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-10">
@@ -783,8 +846,8 @@ export default function BasicTableOne() {
       </div>
 
       {/* Pagination + total count */}
-      <div className="mt-4 flex items-center justify-between gap-4">
-        <p className="text-xs text-gray-400">
+      <div className="mt-4 flex flex-col-reverse items-center gap-3 sm:flex-row sm:justify-between sm:gap-4">
+        <p className="text-xs text-gray-500 dark:text-gray-400">
           {totalCount > 0
             ? `Showing ${(currentPage - 1) * pageSize + 1}–${Math.min(currentPage * pageSize, totalCount)} of ${totalCount} requests`
             : "No results"}

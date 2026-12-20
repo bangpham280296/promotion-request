@@ -4,6 +4,8 @@ import { useState } from "react";
 import { Modal } from "@/components/ui/modal";
 import Button from "@/components/ui/button/Button";
 import Badge from "@/components/ui/badge/Badge";
+import ConfirmDialog from "@/components/ui/confirm/ConfirmDialog";
+import { statusLabel } from "@/lib/utils/statusLabel";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { TrashBinIcon } from "@/icons";
 import { toast } from "sonner";
@@ -19,8 +21,11 @@ type Props = {
 
 const REQ_STATUS_COLOR: Record<string, "success" | "warning" | "error"> = {
   approved: "success",
+  actived: "success",
+  active: "success",
   pending: "warning",
   rejected: "error",
+  inactive: "error",
 };
 
 function getDateStatus(startdate: string | null, enddate: string | null) {
@@ -31,7 +36,7 @@ function getDateStatus(startdate: string | null, enddate: string | null) {
 
   if (end && end < today) return { label: "Expired", color: "error" as const };
   if (start && start > today) return { label: "Upcoming", color: "info" as const };
-  if (start || end) return { label: "Active", color: "success" as const };
+  if (start || end) return { label: "Running", color: "success" as const };
   return { label: "No Date", color: "warning" as const };
 }
 
@@ -43,6 +48,7 @@ function formatDate(d: string | null) {
 export default function ComboDetailModal({ isOpen, combo, onClose, onDeleted, isAdmin }: Props) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [deleted, setDeleted] = useState(false);
   const { deleteCombo } = useCombos();
 
   const handleClose = () => {
@@ -56,13 +62,13 @@ export default function ComboDetailModal({ isOpen, combo, onClose, onDeleted, is
     try {
       await deleteCombo(combo.reqdtlid);
       toast.success(`Combo "${combo.itemcode}" has been removed.`);
-      handleClose();
-      onDeleted();
+      // Close the detail once the confirmation has finished animating out (see onAfterClose).
+      setDeleted(true);
+      setConfirmDelete(false);
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Delete failed.");
     } finally {
       setDeleting(false);
-      setConfirmDelete(false);
     }
   };
 
@@ -209,7 +215,7 @@ export default function ComboDetailModal({ isOpen, combo, onClose, onDeleted, is
               <div className="flex items-center justify-between">
                 <span className="text-xs text-gray-400">Request Status</span>
                 <Badge color={reqStatusColor} size="sm">
-                  {reqStatus || "—"}
+                  {reqStatus ? statusLabel(reqStatus) : "—"}
                 </Badge>
               </div>
             </div>
@@ -221,43 +227,14 @@ export default function ComboDetailModal({ isOpen, combo, onClose, onDeleted, is
         {/* Admin — delete section */}
         {isAdmin && (
           <div className="border-t border-gray-100 dark:border-white/[0.05] pt-4">
-            {!confirmDelete ? (
-              <button
-                onClick={() => setConfirmDelete(true)}
-                className="flex items-center gap-2 text-sm text-red-500 hover:text-red-600 transition-colors"
-              >
-                <TrashBinIcon />
-                Remove this combo from request
-              </button>
-            ) : (
-              <div className="rounded-lg bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/20 px-4 py-3 space-y-3">
-                <p className="text-sm text-red-700 dark:text-red-400">
-                  This will permanently remove{" "}
-                  <span className="font-semibold">{combo.itemcode}</span> from request{" "}
-                  <span className="font-semibold font-mono">
-                    {combo.requests?.requestcode ?? `#${combo.requests?.reqid}`}
-                  </span>
-                  . This cannot be undone.
-                </p>
-                <div className="flex gap-2">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => setConfirmDelete(false)}
-                    disabled={deleting}
-                  >
-                    Cancel
-                  </Button>
-                  <button
-                    onClick={handleDelete}
-                    disabled={deleting}
-                    className="px-3 py-1.5 text-sm font-medium rounded-lg bg-red-500 text-white hover:bg-red-600 disabled:opacity-50 transition-colors"
-                  >
-                    {deleting ? "Removing..." : "Yes, Remove"}
-                  </button>
-                </div>
-              </div>
-            )}
+            <button
+              onClick={() => setConfirmDelete(true)}
+              disabled={deleting}
+              className="flex items-center gap-2 text-sm text-red-500 hover:text-red-600 transition-colors disabled:opacity-50"
+            >
+              <TrashBinIcon />
+              Remove this combo from request
+            </button>
           </div>
         )}
       </div>
@@ -268,6 +245,26 @@ export default function ComboDetailModal({ isOpen, combo, onClose, onDeleted, is
           Close
         </Button>
       </div>
+      <ConfirmDialog
+        isOpen={confirmDelete}
+        title="Remove this combo?"
+        description={
+          <>
+            <span className="font-semibold">{combo.itemcode}</span> will be removed from request{" "}
+            <span className="font-semibold">{combo.requests?.requestcode ?? `#${combo.requests?.reqid}`}</span>. This can’t be undone.
+          </>
+        }
+        confirmLabel="Remove"
+        doneMessage="Combo removed"
+        onConfirm={handleDelete}
+        onCancel={() => setConfirmDelete(false)}
+        onAfterClose={() => {
+          if (!deleted) return;
+          setDeleted(false);
+          handleClose();
+          onDeleted();
+        }}
+      />
     </Modal>
   );
 }

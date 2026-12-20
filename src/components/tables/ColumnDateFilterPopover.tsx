@@ -17,6 +17,8 @@ interface ColumnDateFilterPopoverProps {
   onApply: (filter: DateFilterValue) => void;
   onReset: () => void;
   align?: "left" | "right";
+  /** Show the label as text inside a full-size trigger (used on phones). Default: icon only. */
+  showLabel?: boolean;
 }
 
 export const START_DATE_PRESETS = [
@@ -37,7 +39,7 @@ export const START_DATE_PRESETS = [
   },
   {
     id: "actived",
-    label: "Active",
+    label: "Running",
     badgeColor: "bg-blue-500",
     textClass: "text-blue-700 dark:text-blue-400",
     bgClass: "bg-blue-50 hover:bg-blue-100 dark:bg-blue-500/10 dark:hover:bg-blue-500/20 border-blue-200 dark:border-blue-500/30",
@@ -83,6 +85,7 @@ const ColumnDateFilterPopover: FC<ColumnDateFilterPopoverProps> = ({
   onApply,
   onReset,
   align = "left",
+  showLabel = false,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -205,13 +208,20 @@ const ColumnDateFilterPopover: FC<ColumnDateFilterPopoverProps> = ({
           setIsOpen((prev) => !prev);
         }}
         title={`Filter ${label}`}
-        aria-label={`Filter ${label}`}
-        className={`relative inline-flex items-center justify-center p-1 rounded-md transition-all focus:outline-none focus:ring-2 focus:ring-brand-500/40 ${
+        aria-label={showLabel ? undefined : `Filter ${label}`}
+        className={`relative inline-flex items-center justify-center rounded-md transition-all focus:outline-none focus:ring-2 focus:ring-brand-500/40 ${
+          showLabel
+            ? "h-9 gap-1.5 border border-gray-200 px-3 text-xs font-medium dark:border-white/[0.1] rounded-lg"
+            : "p-1"
+        } ${
           isActive
             ? "text-brand-500 bg-brand-50 hover:bg-brand-100 dark:bg-brand-500/15 dark:hover:bg-brand-500/25"
-            : "text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-white/[0.06]"
+            : showLabel
+              ? "bg-white text-gray-600 hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-white/[0.06]"
+              : "text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-white/[0.06]"
         }`}
       >
+        {showLabel && <span>{label}</span>}
         {/* Filter Funnel SVG Icon */}
         <svg
           xmlns="http://www.w3.org/2000/svg"

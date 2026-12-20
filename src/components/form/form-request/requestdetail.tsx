@@ -11,14 +11,29 @@ import {
 import Button from "@/components/ui/button/Button";
 import { useModal } from "@/hooks/useModal";
 import { CopyIcon, DownloadIcon, FileIcon, PencilIcon, PlusIcon, TrashBinIcon } from "@/icons";
-import { Upload } from "lucide-react";
+import { ArrowDown01, Upload } from "lucide-react";
 import RequestDetailModal, { FormState } from "./RequestDetailModal";
 import { toDBDescription } from "./ComboDescriptionTable";
 import { toast } from "sonner";
 import { type Row, downloadTemplate, importFromExcel } from "./requestDetailExcel";
 import LoadRequestModal from "./LoadRequestModal";
+import ConfirmDialog from "@/components/ui/confirm/ConfirmDialog";
 import { formatCurrency } from "@/lib/utils/formatCurrency";
 import DescriptionCell from "@/components/common/DescriptionCell";
+import ItemTypeChip from "@/components/common/ItemTypeChip";
+import RowMoveButtons from "@/components/common/RowMoveButtons";
+import { useDetailOrdering } from "@/hooks/useDetailOrdering";
+import { renumberRows } from "@/lib/utils/detailOrder";
+
+// Table cell styles. Pinned cells keep their own background so wide tables
+// scroll sideways underneath them; #171f2e = the card's dark surface.
+const TH_BASE = "px-4 py-3 font-medium text-gray-500 text-theme-xs dark:text-gray-400 whitespace-nowrap";
+const TH = `${TH_BASE} text-start`;
+const TD = "px-4 py-3 text-gray-500 text-theme-sm dark:text-gray-400";
+// Columns are pinned from 640px up; on phones they scroll with the rest so the content has room.
+const PIN_LEFT = "sm:sticky sm:left-0 sm:z-[1] w-28 min-w-28"; // 7rem = padding + number + two 2rem buttons
+const PIN_LEFT_2 = "sm:sticky sm:left-28 sm:z-[1] shadow-[inset_-1px_0_0_#f2f4f7] dark:shadow-[inset_-1px_0_0_rgba(255,255,255,0.05)]";
+const PIN_RIGHT = "sm:sticky sm:right-0 sm:z-[1] shadow-[inset_1px_0_0_#f2f4f7] dark:shadow-[inset_1px_0_0_rgba(255,255,255,0.05)]";
 
 type DetailProps = {
     value: Row[];
@@ -48,9 +63,16 @@ export default function RequestDetailTable({ value, onChange }: DetailProps) {
     const fileInputRef = useRef<HTMLInputElement>(null);
     const [loadModalOpen, setLoadModalOpen] = useState(false);
     const [clearConfirming, setClearConfirming] = useState(false);
-    const clearTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     const data = value ?? [];
+    // Row being edited, tracked by identity (not index) so a reorder can never
+    // make Confirm overwrite a different row.
+    const editingRowRef = useRef<Row | null>(null);
+    const { containerRef, highlightIndex, move, sortByItemcodeOnce } = useDetailOrdering<Row>(
+        data,
+        onChange,
+        { normalize: renumberRows, locked: isOpen || loadModalOpen }
+    );
 
     const handleFormChange = (field: string, fieldValue: any) => {
         setForm((prev) => ({ ...prev, [field]: fieldValue }));
@@ -77,6 +99,7 @@ export default function RequestDetailTable({ value, onChange }: DetailProps) {
             metadata: row.metadata ?? null,
         });
         setEditingIndex(index);
+        editingRowRef.current = row;
         const typeMap: Record<string, string> = { item: "Item", combo: "Combo", discount: "Discount" };
         setSelectedType(row.itemtype ? (typeMap[row.itemtype] || "Item") : (row.description?.includes("|") ? "Combo" : "Item"));
         openModal();
@@ -133,9 +156,15 @@ export default function RequestDetailTable({ value, onChange }: DetailProps) {
             setForm({ ...emptyForm });
             setResetKey((k) => k + 1);
         } else {
+            const targetIndex = editingRowRef.current ? data.indexOf(editingRowRef.current) : -1;
+            if (targetIndex === -1) {
+                toast.error("This row was changed or removed. Please close and edit it again.", { position: "top-center" });
+                return;
+            }
             const updated = data.map((row, i) =>
-                i === editingIndex ? { ...normalized, no: row.no } : row
+                i === targetIndex ? { ...normalized, no: row.no } : row
             );
+            editingRowRef.current = null;
             onChange(updated);
             setForm({ ...emptyForm });
             setResetKey((k) => k + 1);
@@ -145,6 +174,7 @@ export default function RequestDetailTable({ value, onChange }: DetailProps) {
     };
 
     const handleCancel = () => {
+        editingRowRef.current = null;
         if (editingIndex !== null) {
             setForm({ ...emptyForm });
             setResetKey((k) => k + 1);
@@ -161,12 +191,6 @@ export default function RequestDetailTable({ value, onChange }: DetailProps) {
     };
 
     const handleClearRequest = () => {
-        if (!clearConfirming) {
-            setClearConfirming(true);
-            clearTimerRef.current = setTimeout(() => setClearConfirming(false), 4000);
-            return;
-        }
-        if (clearTimerRef.current) clearTimeout(clearTimerRef.current);
         setClearConfirming(false);
         onChange([]);
         toast.success("All request details have been deleted.", { position: "top-center" });
@@ -186,13 +210,13 @@ export default function RequestDetailTable({ value, onChange }: DetailProps) {
             <div className="px-4 border-b border-gray-100 dark:border-white/[0.05]">
 
                 {/* Row 1: Title + Import actions */}
-                <div className="py-3 flex items-center justify-between">
+                <div className="py-3 flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                        <h1 className="text-base font-semibold text-gray-800 dark:text-white">
+                        <h2 className="text-base font-semibold text-gray-800 dark:text-white/90">
                             Request Details
-                        </h1>
+                        </h2>
                         {data.length > 0 && (
-                            <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-brand-50 text-brand-600 dark:bg-brand-500/10 dark:text-brand-400">
+                            <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-gray-100 text-gray-700 dark:bg-white/[0.06] dark:text-gray-300">
                                 {data.length} item{data.length !== 1 ? "s" : ""}
                             </span>
                         )}
@@ -225,36 +249,26 @@ export default function RequestDetailTable({ value, onChange }: DetailProps) {
                     </div>
                 </div>
 
-                {/* Row 2: Clear All + Add Item */}
+                {/* Row 2: Sort + Clear All + Add Item */}
                 <div className="pb-3 flex items-center justify-end gap-2">
+                    {data.length > 1 && (
+                        <button
+                            type="button"
+                            onClick={sortByItemcodeOnce}
+                            title="Reorder rows: Item → Combo → Discount, then by item code. Use the arrows to fine-tune."
+                            className="inline-flex h-9 items-center gap-1.5 px-3 text-xs font-medium text-gray-600 dark:text-gray-300 bg-white dark:bg-gray-800/60 border border-gray-200 dark:border-gray-700 hover:text-brand-600 dark:hover:text-brand-400 hover:bg-gray-50 dark:hover:bg-white/[0.06] rounded-lg transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60"
+                        >
+                            <ArrowDown01 className="w-4 h-4 shrink-0" aria-hidden="true" /> Sort by item code
+                        </button>
+                    )}
                     {data.length > 0 && (
-                        clearConfirming ? (
-                            <div className="flex items-center gap-1.5">
-                                <span className="text-xs text-red-500 whitespace-nowrap font-medium">Clear all?</span>
-                                <button
-                                    type="button"
-                                    onClick={() => { if (clearTimerRef.current) clearTimeout(clearTimerRef.current); setClearConfirming(false); }}
-                                    className="text-xs text-gray-500 hover:text-gray-700 px-2 py-1 rounded border border-gray-200 dark:border-white/[0.1] transition-colors"
-                                >
-                                    No
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={handleClearRequest}
-                                    className="text-xs text-white bg-red-500 hover:bg-red-600 px-2 py-1 rounded transition-colors"
-                                >
-                                    Yes
-                                </button>
-                            </div>
-                        ) : (
-                            <button
-                                type="button"
-                                onClick={handleClearRequest}
-                                className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs text-red-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-md transition-colors"
-                            >
-                                <TrashBinIcon /> Clear All
-                            </button>
-                        )
+                        <button
+                            type="button"
+                            onClick={() => setClearConfirming(true)}
+                            className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs text-red-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-md transition-colors"
+                        >
+                            <TrashBinIcon /> Clear All
+                        </button>
                     )}
                     <Button size="sm" onClick={handleOpenAdd}>
                         <PlusIcon /> Add Item
@@ -270,91 +284,113 @@ export default function RequestDetailTable({ value, onChange }: DetailProps) {
             />
 
             {/* Table */}
-            <div className="max-w-full max-h-[60vh] overflow-x-auto overflow-y-auto">
-                <div className="min-w-[900px]">
-                    <Table>
-                        <TableHeader className="sticky top-0 z-10 bg-white dark:bg-gray-900 border-b border-gray-100 dark:border-white/[0.05]">
-                            <TableRow>
-                                <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400 w-12 whitespace-nowrap">No.</TableCell>
-                                <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400 whitespace-nowrap">Item Code</TableCell>
-                                <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400 whitespace-nowrap">Item Name</TableCell>
-                                <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400 whitespace-nowrap">Description</TableCell>
-                                <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400 whitespace-nowrap">Service Type</TableCell>
-                                <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400 whitespace-nowrap">Discount</TableCell>
-                                <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400 whitespace-nowrap">Price</TableCell>
-                                <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400 whitespace-nowrap">Start Date</TableCell>
-                                <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400 whitespace-nowrap">End Date</TableCell>
-                                <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400 whitespace-nowrap">Notes</TableCell>
-                                <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400 whitespace-nowrap">Action</TableCell>
-                            </TableRow>
-                        </TableHeader>
+            {/* Table: page scrolls vertically; wide content scrolls sideways with No. and Action pinned */}
+            <div ref={containerRef} className="max-w-full overflow-x-auto">
+                <Table className="text-start">
+                    <TableHeader className="border-b border-gray-100 dark:border-white/[0.05]">
+                        <TableRow>
+                            <TableCell isHeader className={`${TH} ${PIN_LEFT} bg-white dark:bg-[#171f2e]`}>No.</TableCell>
+                            <TableCell isHeader className={`${TH} ${PIN_LEFT_2} bg-white dark:bg-[#171f2e]`}>Item Code</TableCell>
+                            <TableCell isHeader className={TH}>Type</TableCell>
+                            <TableCell isHeader className={`${TH} min-w-[200px]`}>Item Name</TableCell>
+                            <TableCell isHeader className={`${TH} min-w-[260px]`}>Description</TableCell>
+                            <TableCell isHeader className={TH}>Service Type</TableCell>
+                            <TableCell isHeader className={TH}>Discount</TableCell>
+                            <TableCell isHeader className={`${TH_BASE} text-end`}>Price</TableCell>
+                            <TableCell isHeader className={TH}>Start Date</TableCell>
+                            <TableCell isHeader className={TH}>End Date</TableCell>
+                            <TableCell isHeader className={`${TH} min-w-[140px]`}>Notes</TableCell>
+                            <TableCell isHeader className={`${TH} ${PIN_RIGHT} bg-white dark:bg-[#171f2e]`}>Action</TableCell>
+                        </TableRow>
+                    </TableHeader>
 
-                        <TableBody className="divide-y divide-gray-100 dark:divide-white/[0.05]">
-                            {data.length === 0 ? (
-                                <tr>
-                                    <td colSpan={11} className="px-5 py-10 text-center text-sm text-gray-400 dark:text-gray-500">
-                                        <p>
-                                            No items yet. Click &quot;Add Item&quot; or{" "}
+                    <TableBody className="divide-y divide-gray-100 dark:divide-white/[0.05]">
+                        {data.length === 0 ? (
+                            <tr>
+                                <td colSpan={12} className="px-5 py-10 text-center text-sm text-gray-500 dark:text-gray-400">
+                                    <p>
+                                        No items yet. Click &quot;Add Item&quot; or{" "}
+                                        <button
+                                            type="button"
+                                            onClick={() => fileInputRef.current?.click()}
+                                            className="text-brand-600 hover:underline dark:text-brand-400"
+                                        >
+                                            Import Excel
+                                        </button>
+                                        {" "}to get started.
+                                    </p>
+                                    <p className="mt-1 text-xs">
+                                        <button
+                                            type="button"
+                                            onClick={downloadTemplate}
+                                            className="text-brand-600 hover:underline dark:text-brand-400"
+                                        >
+                                            Download template
+                                        </button>
+                                        {" "}if you don&apos;t have one yet.
+                                    </p>
+                                </td>
+                            </tr>
+                        ) : (
+                            data.map((row, index) => (
+                                <TableRow
+                                    className={`motion-safe:transition-colors motion-safe:duration-500 ${highlightIndex === index ? "bg-brand-50 dark:bg-[#2e212e]" : "bg-white hover:bg-gray-50 dark:bg-[#171f2e] dark:hover:bg-[#1b2333]"}`}
+                                    key={index}
+                                >
+                                    <TableCell className={`pl-3 pr-2 py-2 text-gray-500 text-start text-theme-sm dark:text-gray-400 ${PIN_LEFT} bg-inherit`}>
+                                        <div className="flex items-center gap-1">
+                                            <span className="w-6 text-right tabular-nums">{row.no}</span>
+                                            <RowMoveButtons
+                                                index={index}
+                                                total={data.length}
+                                                onMove={move}
+                                                rowLabel={row.itemcode || undefined}
+                                            />
+                                        </div>
+                                    </TableCell>
+                                    <TableCell className={`${TD} whitespace-nowrap font-medium text-gray-700 dark:text-gray-300 ${PIN_LEFT_2} bg-inherit`}>{row.itemcode}</TableCell>
+                                    <TableCell className={TD}>
+                                        <ItemTypeChip itemtype={row.itemtype} description={row.description} />
+                                    </TableCell>
+                                    <TableCell className={`${TD} text-gray-700 dark:text-gray-300`}>{row.itemname}</TableCell>
+                                    <TableCell className={TD}>
+                                        <DescriptionCell value={row.description ?? ""} />
+                                    </TableCell>
+                                    <TableCell className={`${TD} whitespace-nowrap`}>{row.servicetype}</TableCell>
+                                    <TableCell className={`${TD} whitespace-nowrap`}>{row.discount}</TableCell>
+                                    <TableCell className={`${TD} whitespace-nowrap text-end tabular-nums font-medium text-gray-700 dark:text-gray-300`}>
+                                        {formatCurrency(row.price)}
+                                    </TableCell>
+                                    <TableCell className={`${TD} whitespace-nowrap tabular-nums`}>{row.startdate}</TableCell>
+                                    <TableCell className={`${TD} whitespace-nowrap tabular-nums`}>{row.enddate}</TableCell>
+                                    <TableCell className={TD}>{row.notes}</TableCell>
+                                    <TableCell className={`px-3 py-2 ${PIN_RIGHT} bg-inherit`}>
+                                        <div className="flex items-center gap-1">
                                             <button
                                                 type="button"
-                                                onClick={() => fileInputRef.current?.click()}
-                                                className="text-brand-500 hover:underline"
+                                                onClick={() => handleOpenEdit(index)}
+                                                aria-label={`Edit row ${index + 1}${row.itemcode ? ` (${row.itemcode})` : ""}`}
+                                                title="Edit"
+                                                className="inline-flex h-8 w-8 items-center justify-center rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-800 dark:text-gray-400 dark:hover:bg-white/[0.06] dark:hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60"
                                             >
-                                                Import Excel
+                                                <PencilIcon />
                                             </button>
-                                            {" "}to get started.
-                                        </p>
-                                        <p className="mt-1 text-xs">
                                             <button
                                                 type="button"
-                                                onClick={downloadTemplate}
-                                                className="text-brand-500 hover:underline"
+                                                onClick={() => handleDelete(index)}
+                                                aria-label={`Delete row ${index + 1}${row.itemcode ? ` (${row.itemcode})` : ""}`}
+                                                title="Delete"
+                                                className="inline-flex h-8 w-8 items-center justify-center rounded-md text-gray-500 hover:bg-error-50 hover:text-error-700 dark:text-gray-400 dark:hover:bg-error-500/10 dark:hover:text-error-400 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60"
                                             >
-                                                Download template
+                                                <TrashBinIcon />
                                             </button>
-                                            {" "}if you don&apos;t have one yet.
-                                        </p>
-                                    </td>
-                                </tr>
-                            ) : (
-                                data.map((row, index) => (
-                                    <TableRow className="hover:bg-gray-50 dark:hover:bg-white/[0.02]" key={index}>
-                                        <TableCell className="px-5 py-3 text-gray-500 text-start text-theme-sm dark:text-gray-400">{row.no}</TableCell>
-                                        <TableCell className="px-5 py-3 text-gray-500 text-start text-theme-sm dark:text-gray-400">{row.itemcode}</TableCell>
-                                        <TableCell className="px-5 py-3 text-gray-500 text-start text-theme-sm dark:text-gray-400">{row.itemname}</TableCell>
-                                        <TableCell className="px-5 py-3 text-gray-500 text-start text-theme-sm dark:text-gray-400">
-                                            <DescriptionCell value={row.description ?? ""} />
-                                        </TableCell>
-                                        <TableCell className="px-5 py-3 text-gray-500 text-start text-theme-sm dark:text-gray-400">{row.servicetype}</TableCell>
-                                        <TableCell className="px-5 py-3 text-gray-500 text-start text-theme-sm dark:text-gray-400">{row.discount}</TableCell>
-                                        <TableCell className="px-5 py-3 text-gray-700 text-start text-theme-sm dark:text-gray-300 font-medium">
-                                            {formatCurrency(row.price)}
-                                        </TableCell>
-                                        <TableCell className="px-5 py-3 text-gray-500 text-start text-theme-sm dark:text-gray-400">{row.startdate}</TableCell>
-                                        <TableCell className="px-5 py-3 text-gray-500 text-start text-theme-sm dark:text-gray-400">{row.enddate}</TableCell>
-                                        <TableCell className="px-5 py-3 text-gray-500 text-start text-theme-sm dark:text-gray-400">{row.notes}</TableCell>
-                                        <TableCell className="px-5 py-3">
-                                            <div className="flex items-center gap-2">
-                                                <button
-                                                    onClick={() => handleOpenEdit(index)}
-                                                    className="px-1 py-1 text-gray-500 hover:text-gray-700 rounded text-sm transition-colors"
-                                                >
-                                                    <PencilIcon />
-                                                </button>
-                                                <button
-                                                    onClick={() => handleDelete(index)}
-                                                    className="px-1 py-1 text-gray-500 hover:text-gray-700 rounded text-sm transition-colors"
-                                                >
-                                                    <TrashBinIcon />
-                                                </button>
-                                            </div>
-                                        </TableCell>
-                                    </TableRow>
-                                ))
-                            )}
-                        </TableBody>
-                    </Table>
-                </div>
+                                        </div>
+                                    </TableCell>
+                                </TableRow>
+                            ))
+                        )}
+                    </TableBody>
+                </Table>
             </div>
 
             <RequestDetailModal
@@ -368,6 +404,16 @@ export default function RequestDetailTable({ value, onChange }: DetailProps) {
                 onComboTotalChange={setComboTotal}
                 onConfirm={handleConfirm}
                 onCancel={handleCancel}
+            />
+
+            <ConfirmDialog
+                isOpen={clearConfirming}
+                title="Clear all request details?"
+                description={`All ${data.length} item${data.length !== 1 ? "s" : ""} in this request will be removed from the table.`}
+                confirmLabel="Clear all"
+                doneMessage="All request details cleared"
+                onConfirm={handleClearRequest}
+                onCancel={() => setClearConfirming(false)}
             />
 
             <LoadRequestModal

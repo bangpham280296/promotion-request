@@ -15,6 +15,7 @@ import {
   CAMPAIGN_TYPE_META_OPTIONS,
 } from "@/types/discount-metadata";
 import { formatThumbnailUrl } from "@/lib/voucherify/utils";
+import { useModalTransition } from "@/components/ui/modal/useModalTransition";
 
 interface Props {
   isOpen: boolean;
@@ -26,6 +27,8 @@ interface Props {
 export default function DiscountMetadataModal({ isOpen, initialValue, onSave, onClose }: Props) {
   const [form, setForm] = useState<DiscountMetadata>(initialValue ?? EMPTY_DISCOUNT_METADATA);
   const [showIntegration, setShowIntegration] = useState(false);
+  // Open/close motion shared with ui/modal; keeps the dialog mounted while it animates out.
+  const { rendered, closing, overlayClass, backdropClass, panelClass } = useModalTransition(isOpen);
 
   useEffect(() => {
     if (isOpen) {
@@ -34,7 +37,7 @@ export default function DiscountMetadataModal({ isOpen, initialValue, onSave, on
     }
   }, [isOpen, initialValue]);
 
-  if (!isOpen) return null;
+  if (!rendered) return null;
 
   const set = <K extends keyof DiscountMetadata>(field: K, value: DiscountMetadata[K]) =>
     setForm((prev) => ({ ...prev, [field]: value }));
@@ -61,9 +64,9 @@ export default function DiscountMetadataModal({ isOpen, initialValue, onSave, on
   };
 
   return (
-    <div className="fixed inset-0 z-[999999] flex items-center justify-center px-4">
-      <div className="absolute inset-0 bg-black/50" onClick={onClose} />
-      <div className="relative bg-white dark:bg-gray-900 rounded-xl shadow-2xl w-full max-w-2xl max-h-[85vh] flex flex-col">
+    <div className={`fixed inset-0 z-[999999] flex items-center justify-center px-4 ${overlayClass}`} inert={closing}>
+      <div className={`absolute inset-0 bg-black/50 ${backdropClass}`} onClick={onClose} />
+      <div className={`relative bg-white dark:bg-gray-900 rounded-xl shadow-2xl w-full max-w-2xl max-h-[85vh] flex flex-col ${panelClass}`}>
         <div className="px-6 pt-5 pb-4 border-b border-gray-100 dark:border-white/[0.05] flex-shrink-0">
           <h2 className="text-base font-semibold text-gray-800 dark:text-white">Voucherify Metadata</h2>
         </div>

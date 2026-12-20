@@ -1,6 +1,7 @@
 import useSWR from "swr";
 import { useCallback } from "react";
 import { supabase } from "@/lib/supabase/supabaseClient";
+import { matchInsertedIds } from "@/lib/utils/matchInsertedRows";
 
 async function fetcher(userId: string) {
   const { data, error } = await supabase
@@ -72,6 +73,8 @@ export function useUserRequests(userId: string | null) {
       enddate: d.enddate || null,
       servicetype: d.servicetype || null,
       notes: d.notes || null,
+      // Display order inside the request; only written when the caller sends it.
+      ...(typeof d.sortorder === "number" ? { sortorder: d.sortorder } : {}),
     });
 
     // 2. UPDATE các item đã có reqdtlid
@@ -95,11 +98,13 @@ export function useUserRequests(userId: string | null) {
       const { data: inserted, error } = await supabase
         .from("promotiondetail")
         .insert(toInsert.map((d) => ({ reqid, ...mapDetail(d) })))
-        .select("reqdtlid");
+        .select("reqdtlid, sortorder");
       if (error) throw error;
 
+      // Pair each new row with its id by sortorder (falls back to position).
+      const insertedIds = matchInsertedIds(toInsert.map(mapDetail), inserted);
       const metaRows = toInsert
-        .map((d, i) => ({ d, reqdtlid: inserted?.[i]?.reqdtlid }))
+        .map((d, i) => ({ d, reqdtlid: insertedIds[i] }))
         .filter(({ d, reqdtlid }) => d.itemtype === "discount" && d.metadata && reqdtlid)
         .map(({ d, reqdtlid }) => ({ reqdtlid, metadata: d.metadata }));
 

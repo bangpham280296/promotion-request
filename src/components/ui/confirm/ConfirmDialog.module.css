@@ -1,0 +1,233 @@
+/* Lucian UX/UI Prompt #436 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#436 */
+/* Confirmation dialog. Colours mapped to the project theme (globals.css tokens, with fallbacks);
+   dark values apply under the project's `.dark` class. Open/close motion comes from ui/modal. */
+
+.u436 {
+  --u436-surface: #ffffff;
+  --u436-ink: var(--color-gray-800, #1d2939);
+  --u436-ink-2: var(--color-gray-500, #667085);
+  --u436-line-2: rgba(16, 24, 40, 0.17);
+  --u436-shadow: rgba(16, 24, 40, 0.14);
+  --u436-shadow-strong: rgba(16, 24, 40, 0.3);
+  --u436-accent: var(--color-brand-500, #ff2e2e);
+  --u436-danger: var(--color-error-600, #d92d20);
+  --u436-ok: var(--color-error-600, #d92d20);
+  --u436-ok-hover: var(--color-error-700, #b42318);
+  --u436-ok-ring: var(--color-error-600, #d92d20);
+  --u436-primary: var(--color-brand-500, #ff2e2e);
+  --u436-primary-hover: var(--color-brand-600, #d10000);
+
+  width: 100%;
+  max-width: min(296px, calc(100vw - 32px));
+  padding: 22px 22px 20px;
+  border-radius: 20px;
+  background: var(--u436-surface);
+  color: var(--u436-ink);
+  box-shadow:
+    0 0 0 1px var(--u436-line-2),
+    0 28px 56px -24px var(--u436-shadow-strong),
+    0 4px 12px -4px var(--u436-shadow);
+  outline: none;
+}
+.wide {
+  max-width: min(380px, calc(100vw - 32px));
+}
+:global(.dark) .u436 {
+  --u436-surface: var(--color-gray-800, #1d2939);
+  --u436-ink: rgba(255, 255, 255, 0.92);
+  --u436-ink-2: var(--color-gray-400, #98a2b3);
+  --u436-line-2: rgba(255, 255, 255, 0.16);
+  --u436-shadow: rgba(0, 0, 0, 0.45);
+  --u436-shadow-strong: rgba(0, 0, 0, 0.72);
+  --u436-danger: var(--color-error-400, #f97066);
+  --u436-ok: var(--color-error-500, #f04438);
+  --u436-ok-hover: var(--color-error-400, #f97066);
+  --u436-ok-ring: var(--color-error-300, #fda29b);
+}
+
+/* Icon tile + trash can */
+.ic {
+  width: 60px;
+  height: 60px;
+  margin-bottom: 16px;
+  border-radius: 18px;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--u436-danger) 12%, transparent);
+  color: var(--u436-danger);
+}
+.ic svg {
+  width: 38px;
+  height: 38px;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.lid {
+  transform-box: view-box;
+  transform-origin: 6px 9.5px;
+}
+.bd {
+  transform-box: view-box;
+  transform-origin: 16px 27px;
+}
+.doc {
+  opacity: 0;
+}
+.doc path {
+  fill: var(--u436-surface);
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+.isDel .lid {
+  animation: u436-lid 1.25s cubic-bezier(0.3, 1.3, 0.5, 1);
+}
+.isDel .doc {
+  animation: u436-doc 1.25s cubic-bezier(0.5, 0, 0.6, 1) forwards;
+}
+.isDel .bd {
+  animation: u436-bd 1.25s ease-out;
+}
+.isDel .ic {
+  animation: u436-tile 1.25s ease-out;
+}
+@keyframes u436-lid {
+  0% { transform: none; }
+  22%, 58% { transform: rotate(-38deg); }
+  74% { transform: rotate(7deg); }
+  86%, 100% { transform: none; }
+}
+@keyframes u436-doc {
+  0%, 14% { opacity: 0; transform: translateY(-14px) rotate(-8deg); }
+  26% { opacity: 1; transform: translateY(-12px) rotate(-4deg); }
+  52% { opacity: 1; transform: translateY(9px) rotate(0); }
+  60%, 100% { opacity: 1; transform: translateY(14px); }
+}
+@keyframes u436-bd {
+  0%, 72% { transform: none; }
+  80% { transform: scale(1.07, 0.9); }
+  90% { transform: scale(0.97, 1.04); }
+  100% { transform: none; }
+}
+@keyframes u436-tile {
+  0%, 74% { transform: none; }
+  80% { transform: translateY(2px); }
+  90% { transform: translateY(-1px); }
+  100% { transform: none; }
+}
+
+/* Text */
+.title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: var(--u436-ink);
+}
+.desc {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--u436-ink-2);
+}
+.extra {
+  margin-top: 12px;
+}
+.error {
+  margin: 12px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--u436-danger);
+}
+
+/* Buttons */
+.bs {
+  display: flex;
+  gap: 8px;
+  margin-top: 20px;
+}
+.bs button {
+  flex: 1;
+  height: 42px;
+  border: 0;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 650;
+  cursor: pointer;
+  transform: scale(var(--k, 1));
+  transition:
+    transform 0.45s cubic-bezier(0.34, 1.7, 0.5, 1),
+    background-color 0.15s,
+    opacity 0.2s;
+}
+.bs button:active:not([aria-disabled="true"]) {
+  --k: 0.94;
+  transition: transform 0.1s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.no {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--u436-line-2);
+  color: var(--u436-ink);
+}
+.no:hover:not([aria-disabled="true"]) {
+  background: color-mix(in srgb, var(--u436-ink) 6%, transparent);
+}
+.ok {
+  background: var(--u436-ok);
+  color: #fff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+.ok:hover:not([aria-disabled="true"]) {
+  background: var(--u436-ok-hover);
+}
+.okPrimary {
+  background: var(--u436-primary);
+}
+.okPrimary:hover:not([aria-disabled="true"]) {
+  background: var(--u436-primary-hover);
+}
+.bs button[aria-disabled="true"] {
+  cursor: default;
+}
+.no[aria-disabled="true"] {
+  opacity: 0.45;
+}
+.no:focus-visible {
+  outline: 2px solid var(--u436-accent);
+  outline-offset: 2px;
+}
+.ok:focus-visible {
+  outline: 2px solid var(--u436-ok-ring);
+  outline-offset: 2px;
+}
+.okPrimary:focus-visible {
+  outline-color: var(--u436-accent);
+}
+
+.live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .isDel .lid,
+  .isDel .bd,
+  .isDel .ic {
+    animation: none;
+  }
+  .isDel .doc {
+    animation: none;
+    opacity: 1;
+    transform: translateY(14px);
+  }
+  .bs button {
+    transition: none;
+  }
+}

@@ -1,5 +1,6 @@
 import type ExcelJS from "exceljs";
 import { formatComboForExcel } from "@/lib/utils/comboParser";
+import { statusLabel } from "@/lib/utils/statusLabel";
 
 const DATA_START_ROW = 11; // 1-indexed in ExcelJS
 
@@ -166,7 +167,7 @@ export async function exportRequestToExcel(request: any, details: any[]): Promis
     ws.getCell("E6").value = request.promotionname ?? ""; // Promotion Name (row 6)
     ws.getCell("B8").value = request.employees?.fullname ?? "";
     ws.getCell("F9").value = request.department?.deptname ?? ""; // Department (row 9)
-    ws.getCell("K9").value = request.stt?.name ?? "";            // Status (row 9)
+    ws.getCell("K9").value = request.stt?.name ? statusLabel(request.stt.name) : "";            // Status (row 9)
 
     // ── Data rows ─────────────────────────────────────────────────────────────
     details.forEach((item, index) => {

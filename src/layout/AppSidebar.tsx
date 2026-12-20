@@ -303,7 +303,7 @@ const AppSidebar: React.FC = () => {
               <span className="font-bold tracking-wider text-red-600 dark:text-red-500 text-base leading-none">
                 KFC
               </span>
-              <span className="text-[10px] text-gray-400 font-medium tracking-tight mt-0.5">
+              <span className="text-[10px] text-gray-500 dark:text-gray-400 font-medium tracking-tight mt-0.5">
                 Promotion System
               </span>
             </div>
@@ -317,7 +317,7 @@ const AppSidebar: React.FC = () => {
           <div className="flex flex-col gap-4">
             <div>
               <h2
-                className={`mb-2 text-xs uppercase flex leading-5 text-gray-400 font-semibold tracking-wider ${
+                className={`mb-2 text-xs uppercase flex leading-5 text-gray-500 dark:text-gray-400 font-semibold tracking-wider ${
                   !isExpanded && !isHovered
                     ? "lg:justify-center"
                     : "justify-start"
@@ -335,7 +335,7 @@ const AppSidebar: React.FC = () => {
             {isAdmin && (
               <div>
                 <h2
-                  className={`mb-2 text-xs uppercase flex leading-5 text-gray-400 font-semibold tracking-wider ${
+                  className={`mb-2 text-xs uppercase flex leading-5 text-gray-500 dark:text-gray-400 font-semibold tracking-wider ${
                     !isExpanded && !isHovered
                       ? "lg:justify-center"
                       : "justify-start"
@@ -372,6 +372,7 @@ const AppSidebar: React.FC = () => {
               </div>
               <button
                 onClick={handleLogout}
+                aria-label="Sign out"
                 title="Sign Out"
                 className="p-1.5 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10 dark:hover:text-red-400 transition-colors shrink-0"
               >
@@ -395,6 +396,7 @@ const AppSidebar: React.FC = () => {
             <div className="flex justify-center">
               <button
                 onClick={handleLogout}
+                aria-label="Sign out"
                 title="Sign Out"
                 className="p-2 rounded-xl text-gray-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10 dark:hover:text-red-400 transition-colors"
               >

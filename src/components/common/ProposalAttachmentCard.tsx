@@ -1,10 +1,8 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
-import { createPortal } from "react-dom";
+import React, { useState } from "react";
 import {
   AlertCircle,
-  AlertTriangle,
   CheckCircle2,
   Download,
   Eye,
@@ -17,6 +15,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import PdfPreviewModal from "./PdfPreviewModal";
+import ConfirmDialog from "@/components/ui/confirm/ConfirmDialog";
 
 export interface ProposalItem {
   fileId: string;
@@ -54,13 +53,8 @@ export default function ProposalAttachmentCard({
   const [isUploading, setIsUploading] = useState(false);
   const [replacingFileId, setReplacingFileId] = useState<string | null>(null);
   const [previewFile, setPreviewFile] = useState<ProposalItem | null>(null);
-  const [mounted, setMounted] = useState(false);
   const [fileToDelete, setFileToDelete] = useState<ProposalItem | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   // Initialize proposals list from either proposals array or legacy single file
   const normalizeProposals = (): ProposalItem[] => {
@@ -237,14 +231,14 @@ export default function ProposalAttachmentCard({
         className={`rounded-2xl border border-gray-100 dark:border-white/[0.07] bg-gray-50 dark:bg-white/[0.03] p-4 flex flex-col justify-between ${className}`}
       >
         {/* Header toolbar */}
-        <div className="flex items-center justify-between mb-3">
-          <div className="flex items-center gap-2">
-            <Paperclip className="w-4 h-4 text-brand-500" />
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <Paperclip className="w-4 h-4 text-gray-500 dark:text-gray-400" />
             <h4 className="text-xs font-semibold uppercase tracking-wider text-gray-700 dark:text-gray-300">
               Proposal Documents
             </h4>
             <span
-              className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium ${
+              className={`inline-flex items-center whitespace-nowrap px-2 py-0.5 rounded-full text-[11px] font-medium ${
                 fileCount > 0
                   ? "bg-green-50 text-green-700 dark:bg-green-950/40 dark:text-green-400 border border-green-200 dark:border-green-800"
                   : "bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400"
@@ -256,7 +250,7 @@ export default function ProposalAttachmentCard({
 
           {/* Add file button — ONLY when canEdit is true and slots available */}
           {canEdit && !isMaxReached && (
-            <label className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-brand-600 dark:text-brand-400 bg-brand-50 dark:bg-brand-950/40 hover:bg-brand-100 dark:hover:bg-brand-900/40 border border-brand-200 dark:border-brand-800 rounded-lg cursor-pointer transition-colors shadow-sm">
+            <label className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-gray-700 dark:text-gray-300 bg-white dark:bg-transparent hover:bg-gray-50 dark:hover:bg-white/[0.05] border border-gray-300 dark:border-white/[0.1] rounded-lg cursor-pointer transition-colors shadow-sm">
               <input
                 type="file"
                 accept=".pdf,application/pdf"
@@ -309,7 +303,7 @@ export default function ProposalAttachmentCard({
                   <button
                     type="button"
                     onClick={() => setPreviewFile(item)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-brand-600 dark:text-brand-400 bg-brand-50 dark:bg-brand-950/40 hover:bg-brand-100 dark:hover:bg-brand-900/40 rounded-lg transition-colors border border-brand-200 dark:border-brand-800"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-transparent hover:bg-gray-50 dark:hover:bg-white/[0.05] border border-gray-300 dark:border-white/[0.1] rounded-lg transition-colors"
                     title="Preview document"
                   >
                     <Eye className="w-3 h-3" />
@@ -409,94 +403,49 @@ export default function ProposalAttachmentCard({
         />
       )}
 
-      {/* Enterprise Confirmation Dialog for File Deletion */}
-      {fileToDelete && mounted && createPortal(
-        <div className="fixed inset-0 z-[100001] flex items-center justify-center p-4">
-          {/* Backdrop */}
-          <div
-            className="fixed inset-0 bg-black/60 backdrop-blur-sm transition-opacity"
-            onClick={() => {
-              if (!isDeleting) setFileToDelete(null);
-            }}
-          />
-
-          {/* Dialog Card */}
-          <div className="relative bg-white dark:bg-gray-900 rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-100 dark:border-white/[0.08] z-10 animate-in fade-in zoom-in-95 duration-150">
-            <div className="flex items-start gap-4">
-              <div className="p-3 bg-red-100 dark:bg-red-950/50 text-red-600 dark:text-red-400 rounded-2xl shrink-0">
-                <AlertTriangle className="w-6 h-6" />
+      {/* Delete confirmation */}
+      <ConfirmDialog
+        isOpen={!!fileToDelete}
+        wide
+        title="Remove this proposal document?"
+        description="It will be removed from this request."
+        confirmLabel="Remove"
+        doneMessage="Proposal document removed"
+        onConfirm={executeDeleteFile}
+        onCancel={() => setFileToDelete(null)}
+      >
+        {fileToDelete && (
+          <div className="space-y-2.5">
+            {/* Target file */}
+            <div className="p-3 bg-gray-50 dark:bg-white/[0.04] rounded-xl border border-gray-100 dark:border-white/[0.06] flex items-center gap-2.5">
+              <div className="p-1.5 bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 rounded-lg shrink-0">
+                <FileText className="w-4 h-4" />
               </div>
-              <div className="flex-1 min-w-0">
-                <h3 className="text-base font-bold text-gray-900 dark:text-white">
-                  Remove Proposal Document
-                </h3>
-                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                  Are you sure you want to remove this proposal document from this request?
+              <div className="min-w-0 flex-1">
+                <p
+                  className="text-xs font-semibold text-gray-800 dark:text-gray-200 truncate"
+                  title={fileToDelete.fileName}
+                >
+                  {fileToDelete.fileName}
                 </p>
-
-                {/* Target File Preview */}
-                <div className="mt-3 p-3 bg-gray-50 dark:bg-white/[0.04] rounded-xl border border-gray-100 dark:border-white/[0.06] flex items-center gap-2.5">
-                  <div className="p-1.5 bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 rounded-lg shrink-0">
-                    <FileText className="w-4 h-4" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p
-                      className="text-xs font-semibold text-gray-800 dark:text-gray-200 truncate"
-                      title={fileToDelete.fileName}
-                    >
-                      {fileToDelete.fileName}
-                    </p>
-                    {fileToDelete.size ? (
-                      <p className="text-[10px] text-gray-400">
-                        {formatFileSize(fileToDelete.size)}
-                      </p>
-                    ) : null}
-                  </div>
-                </div>
-
-                {/* Compliance Audit Trail Note */}
-                <div className="mt-3 flex items-start gap-1.5 text-[11px] text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/30 p-2.5 rounded-lg border border-amber-200/60 dark:border-amber-800/40">
-                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
-                  <span>
-                    <strong>Compliance Note:</strong> The file will remain safely archived on Google Drive for enterprise audit purposes.
-                  </span>
-                </div>
+                {fileToDelete.size ? (
+                  <p className="text-[10px] text-gray-500 dark:text-gray-400">
+                    {formatFileSize(fileToDelete.size)}
+                  </p>
+                ) : null}
               </div>
             </div>
 
-            {/* Action Buttons */}
-            <div className="mt-6 flex items-center justify-end gap-3">
-              <button
-                type="button"
-                onClick={() => setFileToDelete(null)}
-                disabled={isDeleting}
-                className="px-4 py-2 text-xs font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-xl transition-colors disabled:opacity-50"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={executeDeleteFile}
-                disabled={isDeleting}
-                className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-red-600 hover:bg-red-700 active:bg-red-800 rounded-xl transition-colors shadow-sm disabled:opacity-50"
-              >
-                {isDeleting ? (
-                  <>
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    <span>Removing...</span>
-                  </>
-                ) : (
-                  <>
-                    <Trash2 className="w-3.5 h-3.5" />
-                    <span>Remove Document</span>
-                  </>
-                )}
-              </button>
+            {/* Compliance note */}
+            <div className="flex items-start gap-1.5 text-[11px] text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/30 p-2.5 rounded-lg border border-amber-200/60 dark:border-amber-800/40">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+              <span>
+                <strong>Compliance Note:</strong> The file will remain safely archived on Google Drive for enterprise audit purposes.
+              </span>
             </div>
           </div>
-        </div>,
-        document.body
-      )}
+        )}
+      </ConfirmDialog>
     </>
   );
 }

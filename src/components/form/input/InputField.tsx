@@ -16,6 +16,7 @@ interface InputProps {
   success?: boolean;
   error?: boolean;
   hint?: string; // Optional hint text
+  "aria-label"?: string;
 }
 
 const Input: FC<InputProps> = ({
@@ -34,6 +35,7 @@ const Input: FC<InputProps> = ({
   success = false,
   error = false,
   hint,
+  "aria-label": ariaLabel,
 }) => {
   // Determine input styles based on state (disabled, success, error)
   let inputClasses = `h-11 w-full rounded-lg border appearance-none px-4 py-2.5 text-sm shadow-theme-xs placeholder:text-gray-400 focus:outline-hidden focus:ring-3 dark:bg-gray-900 dark:text-white/90 dark:placeholder:text-white/30 dark:focus:border-brand-800 ${className}`;
@@ -62,15 +64,19 @@ const Input: FC<InputProps> = ({
         max={max}
         step={step}
         disabled={disabled}
+        aria-label={ariaLabel}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={hint && id ? `${id}-hint` : undefined}
         className={inputClasses}
       />
 
       {/* Optional Hint Text */}
       {hint && (
         <p
+          id={id ? `${id}-hint` : undefined}
           className={`mt-1.5 text-xs ${
             error
-              ? "text-error-500"
+              ? "text-error-600 dark:text-error-400"
               : success
               ? "text-success-500"
               : "text-gray-500"

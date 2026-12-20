@@ -46,7 +46,17 @@ export default function useRequest() {
 
     if (error) throw error;
 
-    return data as { reqid: number; requestcode: string };
+    // duplicate: the same client_request_id was used before; the saved request is returned
+    // (with what was saved, so the caller can spot edits that were not applied).
+    return data as {
+      reqid: number;
+      requestcode: string;
+      duplicate?: boolean;
+      promotionname?: string;
+      startdate?: string;
+      enddate?: string;
+      item_count?: number;
+    };
   };
 
   // EDIT — mirrors useUserRequests: UPDATE header + 3-way detail sync
@@ -92,6 +102,8 @@ export default function useRequest() {
           enddate: d.enddate || null,
           servicetype: d.servicetype || null,
           notes: d.notes || null,
+          // Display order inside the request; only written when the caller sends it.
+          ...(typeof d.sortorder === "number" ? { sortorder: d.sortorder } : {}),
           updateat: new Date().toISOString(),
         })
         .eq("reqdtlid", d.reqdtlid);
@@ -112,6 +124,7 @@ export default function useRequest() {
           enddate: d.enddate || null,
           servicetype: d.servicetype || null,
           notes: d.notes || null,
+          ...(typeof d.sortorder === "number" ? { sortorder: d.sortorder } : {}),
         }))
       );
       if (error) throw error;

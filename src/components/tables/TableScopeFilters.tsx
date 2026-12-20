@@ -144,7 +144,7 @@ const TableScopeFilters: FC<TableScopeFiltersProps> = ({
                     : startDatePreset === "tomorrow"
                     ? "Starts tomorrow"
                     : startDatePreset === "actived"
-                    ? "Active"
+                    ? "Running"
                     : startDatePreset === "started"
                     ? "Started"
                     : startDateFrom && startDateTo

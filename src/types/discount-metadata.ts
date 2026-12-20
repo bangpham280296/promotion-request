@@ -1,5 +1,5 @@
 // src/types/discount-metadata.ts
-import type { CampaignTypeOption } from "./voucherify";
+export type CampaignTypeOption = "tender" | "item" | "promotion";
 
 export interface DiscountMetadata {
   // Nội dung hiển thị

@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import Badge from "@/components/ui/badge/Badge";
+import { statusLabel } from "@/lib/utils/statusLabel";
 import Pagination from "@/components/tables/Pagination";
 import Input from "@/components/form/input/InputField";
 import Select from "@/components/form/Select";
@@ -40,7 +41,7 @@ function getDateStatus(startdate: string | null, enddate: string | null) {
   if (end && end < today) return { label: "Expired", color: "error" as const };
   if (start && start.getTime() === tomorrow.getTime()) return { label: "Start Tomorrow", color: "warning" as const };
   if (start && start > today) return { label: "Upcoming", color: "info" as const };
-  if (start || end) return { label: "Active", color: "success" as const };
+  if (start || end) return { label: "Running", color: "success" as const };
   return { label: "No Date", color: "warning" as const };
 }
 
@@ -51,6 +52,8 @@ function formatDate(d: string | null) {
 
 const REQ_STATUS_COLOR: Record<string, "success" | "warning" | "error"> = {
   approved: "success",
+  actived: "success",
+  active: "success",
   pending: "warning",
   rejected: "error",
   inactive: "error",
@@ -489,7 +492,7 @@ export default function ComboTable() {
                         <TableCell className="px-5 py-3 whitespace-nowrap">
                           {reqStatus ? (
                             <Badge color={reqStatusColor} size="sm">
-                              {reqStatus.charAt(0).toUpperCase() + reqStatus.slice(1)}
+                              {statusLabel(reqStatus)}
                             </Badge>
                           ) : (
                             <span className="text-gray-400 text-theme-sm">—</span>

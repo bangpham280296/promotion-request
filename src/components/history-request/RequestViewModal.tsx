@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { Modal } from "@/components/ui/modal";
 import Button from "@/components/ui/button/Button";
 import Input from "@/components/form/input/InputField";
@@ -18,8 +18,15 @@ import useProfile from "@/hooks/useProfile";
 import { POSVerifyButton, POSVerifyStatusCell, POSVerifyDiffRow } from "@/components/pos-verify/POSVerify";
 import { formatCurrency } from "@/lib/utils/formatCurrency";
 import DescriptionCell from "@/components/common/DescriptionCell";
+import ItemTypeChip from "@/components/common/ItemTypeChip";
 import ProposalAttachmentCard from "@/components/common/ProposalAttachmentCard";
 import RequestStatusSwitch from "@/components/common/RequestStatusSwitch";
+import RowMoveButtons from "@/components/common/RowMoveButtons";
+import DetailSortToggle, { type DetailViewSort } from "@/components/common/DetailSortToggle";
+import { useDetailOrdering } from "@/hooks/useDetailOrdering";
+import { renumberRows, sortByItemcode, sortBySavedOrder } from "@/lib/utils/detailOrder";
+import { ArrowDown01 } from "lucide-react";
+import ConfirmDialog from "@/components/ui/confirm/ConfirmDialog";
 
 const statusBadgeColor = (name: string): "success" | "warning" | "error" | "info" => {
     const n = name.toLowerCase();
@@ -30,7 +37,7 @@ const statusBadgeColor = (name: string): "success" | "warning" | "error" | "info
 };
 
 const STATUS_OPTIONS = [
-    { value: "1", label: "Actived" },
+    { value: "1", label: "Active" },
     { value: "2", label: "Inactive" },
 ];
 
@@ -63,7 +70,6 @@ type Props = {
 export default function RequestViewModal({ isOpen, onClose, request, onSave, onDeactivate }: Props) {
     // --- View/Edit mode ---
     const [isEditing, setIsEditing] = useState(false);
-    const [saving, setSaving] = useState(false);
     const [newSttId, setNewSttId] = useState<number | null>(null);
     const [pickerResetKey, setPickerResetKey] = useState(0);
     const [editData, setEditData] = useState({
@@ -75,9 +81,22 @@ export default function RequestViewModal({ isOpen, onClose, request, onSave, onD
     // --- Promotion Items local state ---
     const [details, setDetails] = useState<any[]>([]);
     const [originalDetails, setOriginalDetails] = useState<any[]>([]);
+    // View mode only: temporary sort, never saved. Edit mode always shows the editable order.
+    const [viewSort, setViewSort] = useState<DetailViewSort>("saved");
+    // Item modal + saving state: also used to lock reordering while a row index is held.
+    const itemModal = useModal();
+    const [saving, setSaving] = useState(false);
+    const [confirmDiscard, setConfirmDiscard] = useState(false);
+    // Row being edited, tracked by identity (not index) so a reorder can never
+    // make Confirm overwrite a different row.
+    const editingItemRef = useRef<unknown>(null);
+    const { containerRef, highlightIndex, move, sortByItemcodeOnce } = useDetailOrdering(
+        details,
+        setDetails,
+        { normalize: renumberRows, locked: itemModal.isOpen || saving }
+    );
 
     // --- Item modal state ---
-    const itemModal = useModal();
     const [itemForm, setItemForm] = useState<FormState>({ ...emptyForm });
     const [editingItemIndex, setEditingItemIndex] = useState<number | null>(null);
     const [itemResetKey, setItemResetKey] = useState(0);
@@ -118,10 +137,48 @@ export default function RequestViewModal({ isOpen, onClose, request, onSave, onD
         setExpandedDiff(null);
     };
 
+    // Saved fields only, in the same shapes handleSave sends, so re-saving an
+    // unchanged row (string vs number discount, inferred type) is not a change.
+    type ComparableRow = {
+        reqdtlid?: number | null;
+        itemcode?: string | null;
+        itemname?: string | null;
+        description?: string | null;
+        itemtype?: string | null;
+        discount?: string | number | null;
+        price?: string | number | null;
+        startdate?: string | null;
+        enddate?: string | null;
+        servicetype?: string | null;
+        notes?: string | null;
+        metadata?: unknown;
+    };
+    const comparableRows = (rows: ComparableRow[]) =>
+        JSON.stringify(
+            rows.map((d) => {
+                const description = toDBDescription(String(d.description ?? ""));
+                return [
+                    d.reqdtlid ?? null,
+                    d.itemcode ?? "",
+                    d.itemname ?? "",
+                    description,
+                    d.itemtype || (description.includes("|") ? "combo" : "item"),
+                    d.discount === null || d.discount === undefined || d.discount === "" ? null : String(d.discount),
+                    d.price === null || d.price === undefined || d.price === "" ? null : Number(d.price),
+                    d.startdate || "",
+                    d.enddate || "",
+                    d.servicetype || "",
+                    d.notes || "",
+                    d.metadata ?? null,
+                ];
+            })
+        );
+
     const mapDetailsFromRequest = (req: any) =>
-        (req.promotiondetail ?? []).map((item: any, idx: number) => ({
+        sortBySavedOrder(req.promotiondetail).map((item: any, idx: number) => ({
             no: idx + 1,
             reqdtlid: item.reqdtlid,
+            sortorder: item.sortorder ?? null,
             itemcode: item.itemcode ?? "",
             itemname: item.itemname ?? "",
             description: item.description ?? "",
@@ -158,6 +215,7 @@ export default function RequestViewModal({ isOpen, onClose, request, onSave, onD
             setOriginalDetails(mapped);
         }
         setIsEditing(false);
+        setViewSort("saved");
         resetVerify();
         setExpandedDiff(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -184,7 +242,9 @@ export default function RequestViewModal({ isOpen, onClose, request, onSave, onD
         if (saving) return;
         try {
             setSaving(true);
-            const mappedDetails = details.map((d) => ({
+            // Array order = order shown in the edit table (user may have reordered it).
+            const mappedDetails = details.map((d, index) => ({
+                sortorder: index + 1,
                 reqdtlid: d.reqdtlid,
                 itemcode: d.itemcode,
                 itemname: d.itemname,
@@ -236,6 +296,7 @@ export default function RequestViewModal({ isOpen, onClose, request, onSave, onD
             metadata: item.metadata ?? null,
         });
         setEditingItemIndex(index);
+        editingItemRef.current = item;
         const typeMap: Record<string, string> = { item: "Item", combo: "Combo", discount: "Discount" };
         setSelectedType(item.itemtype ? (typeMap[item.itemtype] || "Item") : (item.description?.includes("|") ? "Combo" : "Item"));
         itemModal.openModal();
@@ -293,9 +354,15 @@ export default function RequestViewModal({ isOpen, onClose, request, onSave, onD
             setItemResetKey((k) => k + 1);
         } else {
             // Edit mode: cập nhật row, đóng modal
+            const targetIndex = editingItemRef.current ? details.indexOf(editingItemRef.current) : -1;
+            if (targetIndex === -1) {
+                toast.error("This row was changed or removed. Please close and edit it again.", { position: "top-center" });
+                return;
+            }
+            editingItemRef.current = null;
             setDetails((prev) =>
                 prev.map((item, i) =>
-                    i === editingItemIndex
+                    i === targetIndex
                         ? { ...item, ...normalized }
                         : item
                 )
@@ -308,6 +375,7 @@ export default function RequestViewModal({ isOpen, onClose, request, onSave, onD
     };
 
     const handleCancelItem = () => {
+        editingItemRef.current = null;
         if (editingItemIndex !== null) {
             setItemForm({ ...emptyForm });
             setItemResetKey((k) => k + 1);
@@ -324,7 +392,28 @@ export default function RequestViewModal({ isOpen, onClose, request, onSave, onD
         );
     };
 
+    // Edit mode with anything changed: closing (Esc, Close, X, backdrop) asks first.
+    const hasUnsavedChanges =
+        isEditing &&
+        (newSttId !== null ||
+            editData.promotionname !== (request?.promotionname ?? "") ||
+            editData.startdate !== (request?.startdate ?? "") ||
+            editData.enddate !== (request?.enddate ?? "") ||
+            comparableRows(details) !== comparableRows(originalDetails));
+
+    const handleRequestClose = () => {
+        if (saving) return;
+        if (hasUnsavedChanges) {
+            setConfirmDiscard(true);
+            return;
+        }
+        onClose();
+    };
+
     if (!request) return null;
+
+    const displayedDetails =
+        !isEditing && viewSort === "itemcode" ? sortByItemcode(details) : details;
 
     const editingColCount = isEditing ? 1 : 0;
     const posColCount     = verifyResults.length > 0 ? 1 : 0;
@@ -334,11 +423,11 @@ export default function RequestViewModal({ isOpen, onClose, request, onSave, onD
         <>
             <Modal
                 isOpen={isOpen}
-                onClose={onClose}
-                className="max-w-[1200px] max-h-[90vh] flex flex-col p-0"
+                onClose={handleRequestClose}
+                className="max-w-[min(1500px,95vw)] max-h-[90vh] flex flex-col p-0"
             >
                 {/* Fixed Header */}
-                <div className="flex-shrink-0 px-6 pr-16 lg:px-8 lg:pr-20 pt-6 pb-4 border-b border-gray-100 dark:border-white/[0.07]">
+                <div className="flex-shrink-0 px-4 pr-14 sm:px-6 sm:pr-16 lg:px-8 lg:pr-20 pt-5 sm:pt-6 pb-4 border-b border-gray-100 dark:border-white/[0.07]">
                     <div className="flex flex-wrap items-center justify-between mb-3 gap-3">
                         <span className="text-xs font-semibold uppercase tracking-widest text-brand-500 dark:text-brand-400">
                             {request.requestcode}
@@ -371,30 +460,30 @@ export default function RequestViewModal({ isOpen, onClose, request, onSave, onD
                 </div>
 
                 {/* Scrollable Body */}
-                <div className="flex-1 overflow-y-auto min-h-0 px-6 lg:px-8 py-6">
+                <div className="flex-1 overflow-y-auto min-h-0 px-4 sm:px-6 lg:px-8 py-5 sm:py-6">
                     {/* Info Cards */}
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 mb-6">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mb-6">
                         <div className="rounded-xl border border-gray-100 dark:border-white/[0.07] bg-gray-50 dark:bg-white/[0.03] px-4 py-3">
-                            <p className="text-xs text-gray-400 dark:text-gray-500 mb-1">Requester</p>
+                            <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">Requester</p>
                             <p className="text-sm font-medium text-gray-700 dark:text-gray-300">
                                 {request.employees?.fullname ?? "-"}
                             </p>
                         </div>
                         <div className="rounded-xl border border-gray-100 dark:border-white/[0.07] bg-gray-50 dark:bg-white/[0.03] px-4 py-3">
-                            <p className="text-xs text-gray-400 dark:text-gray-500 mb-1">Department</p>
+                            <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">Department</p>
                             <p className="text-sm font-medium text-gray-700 dark:text-gray-300">
                                 {request.department?.deptname ?? "-"}
                             </p>
                         </div>
                         <div className="rounded-xl border border-gray-100 dark:border-white/[0.07] bg-gray-50 dark:bg-white/[0.03] px-4 py-3">
-                            <p className="text-xs text-gray-400 dark:text-gray-500 mb-1">Created date</p>
+                            <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">Created date</p>
                             <p className="text-sm font-medium text-gray-700 dark:text-gray-300">
                                 {formatVNDateTime(request.createdate)}
                             </p>
                         </div>
 
                         <div className="rounded-xl border border-gray-100 dark:border-white/[0.07] bg-gray-50 dark:bg-white/[0.03] px-4 py-3">
-                            <p className="text-xs text-gray-400 dark:text-gray-500 mb-1">Start date</p>
+                            <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">Start date</p>
                             {isEditing ? (
                                 <DatePicker
                                     key={`startdate-${pickerResetKey}`}
@@ -410,8 +499,8 @@ export default function RequestViewModal({ isOpen, onClose, request, onSave, onD
                                 </p>
                             )}
                         </div>
-                        <div className="rounded-xl border border-gray-100 dark:border-white/[0.07] bg-gray-50 dark:bg-white/[0.03] px-4 py-3">
-                            <p className="text-xs text-gray-400 dark:text-gray-500 mb-1">End date</p>
+                        <div className="rounded-xl border border-gray-100 dark:border-white/[0.07] bg-gray-50 dark:bg-white/[0.03] px-4 py-3 [&_.flatpickr-calendar.static]:!left-auto [&_.flatpickr-calendar.static]:!right-0">
+                            <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">End date</p>
                             {isEditing ? (
                                 <DatePicker
                                     key={`enddate-${pickerResetKey}`}
@@ -442,20 +531,38 @@ export default function RequestViewModal({ isOpen, onClose, request, onSave, onD
                                 request.proposal_file_name = updatedList[0]?.fileName || null;
                                 request.proposal_url = updatedList[0]?.url || null;
                             }}
-                            className="col-span-2 sm:col-span-3"
+                            className="col-span-2 sm:col-span-3 lg:col-span-5"
                         />
                     </div>
 
                     {/* Promotion Items Table */}
                     <div className="rounded-xl border border-gray-100 dark:border-white/[0.07] overflow-hidden">
-                        <div className="px-4 py-3 border-b border-gray-100 dark:border-white/[0.07] bg-gray-50 dark:bg-white/[0.03] flex items-center justify-between gap-2">
-                            <p className="text-sm font-semibold text-gray-700 dark:text-gray-300">
+                        <div className="px-4 py-3 border-b border-gray-100 dark:border-white/[0.07] bg-gray-50 dark:bg-white/[0.03] flex flex-wrap items-center justify-between gap-2">
+                            <p className="text-base font-semibold text-gray-800 dark:text-white/90">
                                 Promotion Items
                                 <span className="ml-2 text-xs font-normal text-gray-400">
                                     ({details.length} item{details.length !== 1 ? "s" : ""})
                                 </span>
                             </p>
-                            <div className="flex items-center gap-2">
+                            <div className="flex flex-wrap items-center justify-end gap-2">
+                                {!isEditing && details.length > 1 && (
+                                    <DetailSortToggle value={viewSort} onChange={setViewSort} />
+                                )}
+                                {isEditing && viewSort === "itemcode" && (
+                                    <span className="text-xs text-gray-500 dark:text-gray-400">
+                                        Editing uses the saved order
+                                    </span>
+                                )}
+                                {isEditing && details.length > 1 && (
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={sortByItemcodeOnce}
+                                        title="Reorder rows: Item → Combo → Discount, then by item code. Use the arrows to fine-tune."
+                                    >
+                                        <ArrowDown01 className="h-4 w-4" aria-hidden="true" /> Sort by item code
+                                    </Button>
+                                )}
                                 {isAdmin && !isEditing && details.some((d) => d.itemtype === "combo") && (
                                     <POSVerifyButton onClick={handleVerifyPOS} loading={verifying} />
                                 )}
@@ -471,26 +578,26 @@ export default function RequestViewModal({ isOpen, onClose, request, onSave, onD
                                 Verify error: {verifyError}
                             </div>
                         )}
-                        <div className="overflow-x-auto">
+                        <div ref={containerRef} className="overflow-x-auto">
                             <table className="min-w-full text-sm">
                                 <thead>
                                     <tr className="border-b border-gray-100 dark:border-white/[0.07]">
-                                        <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-400 dark:text-gray-500">No.</th>
-                                        <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-400 dark:text-gray-500">Item Code</th>
-                                        <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-400 dark:text-gray-500">Item Name</th>
-                                        <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-400 dark:text-gray-500">Type</th>
-                                        <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-400 dark:text-gray-500">Description</th>
-                                        <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-400 dark:text-gray-500">Service Type</th>
-                                        <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-400 dark:text-gray-500">Discount</th>
-                                        <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-400 dark:text-gray-500">Price</th>
-                                        <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-400 dark:text-gray-500">Start</th>
-                                        <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-400 dark:text-gray-500">End</th>
-                                        <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-400 dark:text-gray-500">Notes</th>
+                                        <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500 dark:text-gray-400 whitespace-nowrap sm:sticky sm:left-0 sm:z-[1] shadow-[inset_-1px_0_0_#f2f4f7] dark:shadow-[inset_-1px_0_0_rgba(255,255,255,0.05)] bg-white dark:bg-gray-900">No.</th>
+                                        <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500 dark:text-gray-400 whitespace-nowrap">Item Code</th>
+                                        <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500 dark:text-gray-400 whitespace-nowrap min-w-[200px]">Item Name</th>
+                                        <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500 dark:text-gray-400 whitespace-nowrap">Type</th>
+                                        <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500 dark:text-gray-400 whitespace-nowrap min-w-[240px]">Description</th>
+                                        <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500 dark:text-gray-400 whitespace-nowrap">Service Type</th>
+                                        <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500 dark:text-gray-400 whitespace-nowrap">Discount</th>
+                                        <th className="px-4 py-2.5 text-right text-xs font-medium text-gray-500 dark:text-gray-400 whitespace-nowrap">Price</th>
+                                        <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500 dark:text-gray-400 whitespace-nowrap">Start</th>
+                                        <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500 dark:text-gray-400 whitespace-nowrap">End</th>
+                                        <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500 dark:text-gray-400 whitespace-nowrap min-w-[140px]">Notes</th>
                                         {isEditing && (
-                                             <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-400 dark:text-gray-500">Action</th>
+                                             <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500 dark:text-gray-400 whitespace-nowrap sm:sticky sm:right-0 sm:z-[1] shadow-[inset_1px_0_0_#f2f4f7] dark:shadow-[inset_1px_0_0_rgba(255,255,255,0.05)] bg-white dark:bg-gray-900">Action</th>
                                         )}
                                         {verifyResults.length > 0 && (
-                                            <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-400 dark:text-gray-500">
+                                            <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500 dark:text-gray-400 whitespace-nowrap">
                                                 POS Status
                                             </th>
                                         )}
@@ -504,42 +611,62 @@ export default function RequestViewModal({ isOpen, onClose, request, onSave, onD
                                             </td>
                                         </tr>
                                     ) : (
-                                        details.map((item, idx) => {
+                                        displayedDetails.map((item, idx) => {
                                             const posResult = item.reqdtlid ? verifyMap.get(item.reqdtlid) : undefined;
                                             const isCombo = item.itemtype === "combo";
                                             const isExpanded = expandedDiff === item.reqdtlid;
 
                                             return (
-                                                <React.Fragment key={item.reqdtlid ?? idx}>
-                                                    <tr className="hover:bg-gray-50 dark:hover:bg-white/[0.02]">
-                                                        <td className="px-4 py-3 text-gray-500 dark:text-gray-400">{idx + 1}</td>
-                                                        <td className="px-4 py-3 text-gray-700 dark:text-gray-300 font-medium">{item.itemcode || "-"}</td>
+                                                <React.Fragment key={item.reqdtlid ? `id-${item.reqdtlid}` : `new-${idx}`}>
+                                                    <tr
+                                                        className={`motion-safe:transition-colors motion-safe:duration-500 ${isEditing && highlightIndex === idx ? "bg-brand-50 dark:bg-[#281a29]" : "bg-white hover:bg-gray-50 dark:bg-gray-900 dark:hover:bg-[#141c2b]"}`}
+                                                    >
+                                                        <td className={`${isEditing ? "pl-3 pr-2 py-2" : "px-4 py-3"} text-gray-500 dark:text-gray-400 sm:sticky sm:left-0 sm:z-[1] shadow-[inset_-1px_0_0_#f2f4f7] dark:shadow-[inset_-1px_0_0_rgba(255,255,255,0.05)] bg-inherit`}>
+                                                            {isEditing ? (
+                                                                <div className="flex items-center gap-1">
+                                                                    <span className="w-6 text-right tabular-nums">{idx + 1}</span>
+                                                                    <RowMoveButtons
+                                                                        index={idx}
+                                                                        total={displayedDetails.length}
+                                                                        onMove={move}
+                                                                        rowLabel={item.itemcode || undefined}
+                                                                    />
+                                                                </div>
+                                                            ) : (
+                                                                idx + 1
+                                                            )}
+                                                        </td>
+                                                        <td className="px-4 py-3 text-gray-700 dark:text-gray-300 font-medium whitespace-nowrap">{item.itemcode || "-"}</td>
                                                         <td className="px-4 py-3 text-gray-700 dark:text-gray-300">{item.itemname || "-"}</td>
-                                                        <td className="px-4 py-3 text-gray-500 dark:text-gray-400 capitalize">{item.itemtype || "-"}</td>
+                                                        <td className="px-4 py-3"><ItemTypeChip itemtype={item.itemtype} description={item.description} /></td>
                                                         <td className="px-4 py-3 text-gray-700 dark:text-gray-300">
                                                             <DescriptionCell value={item.description ?? ""} />
                                                         </td>
-                                                        <td className="px-4 py-3 text-gray-500 dark:text-gray-400">{item.servicetype || "-"}</td>
-                                                        <td className="px-4 py-3 text-gray-500 dark:text-gray-400">{item.discount ?? "-"}</td>
-                                                        <td className="px-4 py-3 text-gray-700 dark:text-gray-300 font-medium">
+                                                        <td className="px-4 py-3 text-gray-500 dark:text-gray-400 whitespace-nowrap">{item.servicetype || "-"}</td>
+                                                        <td className="px-4 py-3 text-gray-500 dark:text-gray-400 whitespace-nowrap">{item.discount ?? "-"}</td>
+                                                        <td className="px-4 py-3 text-gray-700 dark:text-gray-300 font-medium whitespace-nowrap text-right tabular-nums">
                                                             {formatCurrency(item.price)}
                                                         </td>
-                                                        <td className="px-4 py-3 text-gray-500 dark:text-gray-400">{item.startdate || "-"}</td>
-                                                        <td className="px-4 py-3 text-gray-500 dark:text-gray-400">{item.enddate || "-"}</td>
+                                                        <td className="px-4 py-3 text-gray-500 dark:text-gray-400 whitespace-nowrap tabular-nums">{item.startdate || "-"}</td>
+                                                        <td className="px-4 py-3 text-gray-500 dark:text-gray-400 whitespace-nowrap tabular-nums">{item.enddate || "-"}</td>
                                                         <td className="px-4 py-3 text-gray-500 dark:text-gray-400">{item.notes || "-"}</td>
                                                         {isEditing && (
-                                                            <td className="px-4 py-3">
+                                                            <td className="px-3 py-2 sm:sticky sm:right-0 sm:z-[1] shadow-[inset_1px_0_0_#f2f4f7] dark:shadow-[inset_1px_0_0_rgba(255,255,255,0.05)] bg-inherit">
                                                                 <div className="flex items-center gap-2">
                                                                     <button
+                                                                        type="button"
                                                                         onClick={() => handleOpenEditItem(idx)}
-                                                                        className="p-1.5 text-gray-400 hover:text-brand-500 rounded transition-colors"
+                                                                        className="p-1.5 text-gray-500 hover:text-brand-500 rounded transition-colors dark:text-gray-400"
+                                                                        aria-label={`Edit row ${idx + 1}${item.itemcode ? ` (${item.itemcode})` : ""}`}
                                                                         title="Edit item"
                                                                     >
                                                                         <PencilIcon />
                                                                     </button>
                                                                     <button
+                                                                        type="button"
                                                                         onClick={() => handleDeleteItem(idx)}
-                                                                        className="p-1.5 text-gray-400 hover:text-red-500 rounded transition-colors"
+                                                                        className="p-1.5 text-gray-500 hover:text-red-500 rounded transition-colors dark:text-gray-400"
+                                                                        aria-label={`Delete row ${idx + 1}${item.itemcode ? ` (${item.itemcode})` : ""}`}
                                                                         title="Delete item"
                                                                     >
                                                                         <TrashBinIcon />
@@ -581,19 +708,20 @@ export default function RequestViewModal({ isOpen, onClose, request, onSave, onD
                 </div>
 
                 {/* Fixed Footer */}
-                <div className="flex-shrink-0 flex justify-between px-6 lg:px-8 py-4 border-t border-gray-100 dark:border-white/[0.07]">
+                <div className="flex-shrink-0 flex flex-wrap justify-between gap-2 px-4 sm:px-6 lg:px-8 py-4 border-t border-gray-100 dark:border-white/[0.07]">
                     <div>
                         <Button
                             variant="outline"
                             size="sm"
                             onClick={() =>
-                                exportRequestToExcel(request, details).catch((err) =>
+                                exportRequestToExcel(request, displayedDetails).catch((err) =>
                                     toast.error(err.message ?? "Export failed", { position: "top-center" })
                                 )
                             }
                         >
                             <FileIcon />
-                            Export to Excel
+                            <span className="sm:hidden">Excel</span>
+                            <span className="hidden sm:inline">Export to Excel</span>
                         </Button>
                     </div>
                     <div className=" flex gap-3">
@@ -603,7 +731,7 @@ export default function RequestViewModal({ isOpen, onClose, request, onSave, onD
                             </Button>
                         )}
                         <button
-                            onClick={onClose}
+                            onClick={handleRequestClose}
                             className="px-5 py-2.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-700 dark:hover:bg-gray-700 transition-colors"
                         >
                             Close
@@ -615,6 +743,20 @@ export default function RequestViewModal({ isOpen, onClose, request, onSave, onD
 
 
             </Modal>
+
+            <ConfirmDialog
+                isOpen={confirmDiscard}
+                animate={false}
+                title="Discard your changes?"
+                description={`Your unsaved edits to ${request.requestcode} will be lost.`}
+                confirmLabel="Discard"
+                cancelLabel="Keep editing"
+                onConfirm={() => {
+                    setConfirmDiscard(false);
+                    onClose();
+                }}
+                onCancel={() => setConfirmDiscard(false)}
+            />
 
             {/* Item Detail Modal — outside main Modal để tránh z-index conflict */}
             <EditItemModal

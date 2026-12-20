@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/table";
 import Badge from "@/components/ui/badge/Badge";
 import { Modal } from "@/components/ui/modal";
+import ConfirmDialog from "@/components/ui/confirm/ConfirmDialog";
 import { PlusIcon, TrashBinIcon, MailIcon, PencilIcon } from "@/icons";
 import { toast } from "sonner";
 
@@ -38,7 +39,6 @@ export default function EmailRecipientsTable() {
 
   // Delete confirm state
   const [deletingId, setDeletingId] = useState<number | null>(null);
-  const [isDeleting, setIsDeleting] = useState(false);
 
   // Status toggle state
   const [togglingId, setTogglingId] = useState<number | null>(null);
@@ -189,7 +189,6 @@ export default function EmailRecipientsTable() {
 
   const handleDeleteRecipient = async () => {
     if (!deletingId) return;
-    setIsDeleting(true);
 
     try {
       const res = await fetch(`/api/admin/email-recipients?id=${deletingId}`, {
@@ -207,8 +206,6 @@ export default function EmailRecipientsTable() {
       setDeletingId(null);
     } catch {
       toast.error("Error connecting to server.");
-    } finally {
-      setIsDeleting(false);
     }
   };
 
@@ -515,40 +512,20 @@ export default function EmailRecipientsTable() {
         </form>
       </Modal>
 
-      {/* Delete Confirmation Modal */}
-      <Modal
+      {/* Delete confirmation */}
+      <ConfirmDialog
         isOpen={!!deletingId}
-        onClose={() => !isDeleting && setDeletingId(null)}
-        className="max-w-sm w-full p-6 text-center"
-      >
-        <div className="w-12 h-12 rounded-full bg-red-100 text-red-600 dark:bg-red-500/10 dark:text-red-400 flex items-center justify-center mx-auto mb-4">
-          <TrashBinIcon className="w-6 h-6" />
-        </div>
-        <h3 className="text-base font-semibold text-gray-900 dark:text-white mb-2">
-          Remove Recipient
-        </h3>
-        <p className="text-xs text-gray-500 dark:text-gray-400 mb-6">
-          Are you sure you want to remove this recipient? They will no longer receive automated email alerts for new promotion requests.
-        </p>
-        <div className="flex items-center justify-center gap-3">
-          <button
-            type="button"
-            disabled={isDeleting}
-            onClick={() => setDeletingId(null)}
-            className="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-xl transition-colors dark:bg-white/[0.05] dark:text-gray-300 cursor-pointer"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            disabled={isDeleting}
-            onClick={handleDeleteRecipient}
-            className="inline-flex items-center gap-2 px-5 py-2 text-sm font-medium text-white bg-red-600 hover:bg-red-700 rounded-xl transition-colors disabled:opacity-60 cursor-pointer"
-          >
-            {isDeleting ? "Removing..." : "Remove"}
-          </button>
-        </div>
-      </Modal>
+        title="Remove this recipient?"
+        description={
+          <>
+            {recipients.find((r) => r.id === deletingId)?.email ?? "This recipient"} will no longer receive email alerts for new promotion requests.
+          </>
+        }
+        confirmLabel="Remove"
+        doneMessage="Recipient removed"
+        onConfirm={handleDeleteRecipient}
+        onCancel={() => setDeletingId(null)}
+      />
     </div>
   );
 }
