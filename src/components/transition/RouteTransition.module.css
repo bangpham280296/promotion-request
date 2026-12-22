@@ -1,0 +1,117 @@
+/* Lucian UX/UI Prompt #321 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#321 */
+/* Route transition for the admin shell, refined for a work tool: a thin
+   progress line, the old page dims while the next one loads, the menu
+   answers on click. Scoped to this CSS module; colors come from the
+   project's Tailwind theme variables. */
+
+/* ── Progress line ───────────────────────────────────────────────────────
+   2px along the top of the content column, above the sticky header. */
+.bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 100000;
+  height: 2px;
+  pointer-events: none;
+  opacity: 0;
+}
+
+@media (min-width: 1024px) {
+  .bar[data-rail="wide"] {
+    left: 290px;
+  }
+  .bar[data-rail="narrow"] {
+    left: 90px;
+  }
+}
+
+.bar span {
+  display: block;
+  height: 100%;
+  background: var(--color-brand-500);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+}
+
+:global(.dark) .bar span {
+  background: var(--color-brand-400);
+}
+
+/* Loading: a quick first step, then a long slow crawl that never finishes.
+   An animation (not a transition) so every load starts again from zero. */
+.loading {
+  opacity: 1;
+}
+.loading span {
+  animation: barCrawl 8s cubic-bezier(0.08, 0.82, 0.17, 1) forwards;
+}
+
+@keyframes barCrawl {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(0.86);
+  }
+}
+
+/* Done: run out to the end, then fade. */
+.done {
+  opacity: 0;
+  transition: opacity 0.24s ease 0.18s;
+}
+.done span {
+  transform: scaleX(1);
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* ── The page being left: dims while the next one loads ──────────────── */
+.content {
+  transition: none;
+}
+.stale {
+  opacity: 0.55;
+  transition: opacity 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* ── Sidebar current-location marker ──────────────────────────────────── */
+.mk {
+  position: absolute;
+  /* Above the active item's opaque light-mode background (menu items are
+     position: relative and paint after the marker). */
+  z-index: 1;
+  left: 0;
+  top: 0;
+  width: 3px;
+  height: 0;
+  border-radius: 999px;
+  background: var(--color-brand-500);
+  opacity: 0;
+  pointer-events: none;
+}
+
+:global(.dark) .mk {
+  background: var(--color-brand-400);
+}
+
+.mk[data-ready="true"] {
+  transition:
+    top 0.26s cubic-bezier(0.16, 1, 0.3, 1),
+    height 0.26s cubic-bezier(0.16, 1, 0.3, 1),
+    left 0.26s cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 0.15s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loading span {
+    animation: none;
+    transform: scaleX(0.86);
+  }
+  .done,
+  .done span,
+  .stale,
+  .mk[data-ready="true"] {
+    transition: none;
+  }
+}

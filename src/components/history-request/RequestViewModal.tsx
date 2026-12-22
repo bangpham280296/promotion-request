@@ -6,7 +6,7 @@ import Button from "@/components/ui/button/Button";
 import Input from "@/components/form/input/InputField";
 import Select from "@/components/form/Select";
 import Badge from "@/components/ui/badge/Badge";
-import { FileIcon, PencilIcon, PlusIcon, TrashBinIcon } from "@/icons";
+import { FileIcon, PencilIcon, PlusIcon } from "@/icons";
 import DatePicker from "@/components/form/date-picker";
 import EditItemModal, { FormState } from "./EditItemModal";
 import { toDBDescription } from "./ComboDescriptionTable";
@@ -27,6 +27,8 @@ import { useDetailOrdering } from "@/hooks/useDetailOrdering";
 import { renumberRows, sortByItemcode, sortBySavedOrder } from "@/lib/utils/detailOrder";
 import { ArrowDown01 } from "lucide-react";
 import ConfirmDialog from "@/components/ui/confirm/ConfirmDialog";
+import { useUndoDelete } from "@/hooks/useUndoDelete";
+import { TrashLidIcon, undoDeleteButtonClass } from "@/components/common/undo-delete/UndoDeletePill";
 
 const statusBadgeColor = (name: string): "success" | "warning" | "error" | "info" => {
     const n = name.toLowerCase();
@@ -95,6 +97,16 @@ export default function RequestViewModal({ isOpen, onClose, request, onSave, onD
         setDetails,
         { normalize: renumberRows, locked: itemModal.isOpen || saving }
     );
+    // Delete a row with a 5-second Undo. Leaving edit mode, saving, closing or
+    // opening a dialog makes the delete final.
+    const { deleteRow, undoPill } = useUndoDelete({
+        rows: details,
+        setRows: setDetails,
+        normalize: renumberRows,
+        locked: !isOpen || !isEditing || itemModal.isOpen || saving || confirmDiscard,
+        containerRef,
+        describe: (row, i) => `Row ${i + 1}${row.itemcode ? ` (${row.itemcode})` : ""}`,
+    });
 
     // --- Item modal state ---
     const [itemForm, setItemForm] = useState<FormState>({ ...emptyForm });
@@ -384,14 +396,6 @@ export default function RequestViewModal({ isOpen, onClose, request, onSave, onD
         itemModal.closeModal();
     };
 
-    const handleDeleteItem = (index: number) => {
-        setDetails((prev) =>
-            prev
-                .filter((_, i) => i !== index)
-                .map((item, i) => ({ ...item, no: i + 1 }))
-        );
-    };
-
     // Edit mode with anything changed: closing (Esc, Close, X, backdrop) asks first.
     const hasUnsavedChanges =
         isEditing &&
@@ -619,6 +623,7 @@ export default function RequestViewModal({ isOpen, onClose, request, onSave, onD
                                             return (
                                                 <React.Fragment key={item.reqdtlid ? `id-${item.reqdtlid}` : `new-${idx}`}>
                                                     <tr
+                                                        data-undo-row={isEditing ? idx : undefined}
                                                         className={`motion-safe:transition-colors motion-safe:duration-500 ${isEditing && highlightIndex === idx ? "bg-brand-50 dark:bg-[#281a29]" : "bg-white hover:bg-gray-50 dark:bg-gray-900 dark:hover:bg-[#141c2b]"}`}
                                                     >
                                                         <td className={`${isEditing ? "pl-3 pr-2 py-2" : "px-4 py-3"} text-gray-500 dark:text-gray-400 sm:sticky sm:left-0 sm:z-[1] shadow-[inset_-1px_0_0_#f2f4f7] dark:shadow-[inset_-1px_0_0_rgba(255,255,255,0.05)] bg-inherit`}>
@@ -664,12 +669,13 @@ export default function RequestViewModal({ isOpen, onClose, request, onSave, onD
                                                                     </button>
                                                                     <button
                                                                         type="button"
-                                                                        onClick={() => handleDeleteItem(idx)}
-                                                                        className="p-1.5 text-gray-500 hover:text-red-500 rounded transition-colors dark:text-gray-400"
+                                                                        onClick={(e) => deleteRow(idx, e)}
+                                                                        data-undo-delete={idx}
+                                                                        className={`p-1.5 text-gray-500 hover:text-red-500 rounded dark:text-gray-400 ${undoDeleteButtonClass}`}
                                                                         aria-label={`Delete row ${idx + 1}${item.itemcode ? ` (${item.itemcode})` : ""}`}
                                                                         title="Delete item"
                                                                     >
-                                                                        <TrashBinIcon />
+                                                                        <TrashLidIcon />
                                                                     </button>
                                                                 </div>
                                                             </td>
@@ -774,6 +780,7 @@ export default function RequestViewModal({ isOpen, onClose, request, onSave, onD
                 onCancel={handleCancelItem}
             />
 
+            {undoPill}
         </>
     );
 }

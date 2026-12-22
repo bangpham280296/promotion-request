@@ -117,7 +117,7 @@ export default function HistoryRequestTable() {
                     )}
                 </ul>
 
-                <div className="hidden lg:block max-w-full max-h-[65vh] overflow-x-auto overflow-y-auto">
+                <div className="hidden lg:block max-w-full h-[65vh] overflow-x-auto overflow-y-auto">
                     <div className="min-w-[880px]">
                         <Table>
                             <TableHeader className="sticky top-0 z-10 bg-white dark:bg-gray-900 border-b border-gray-100 dark:border-white/[0.05]">

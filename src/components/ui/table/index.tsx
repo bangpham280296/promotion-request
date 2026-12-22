@@ -23,6 +23,8 @@ interface TableRowProps {
   children: ReactNode; // Cells (th or td)
   className?: string; // Optional className for styling
   onClick?: () => void;
+  /** Row marker for useUndoDelete (index in the editable list). */
+  "data-undo-row"?: number;
 }
 
 // Props for TableCell
@@ -49,8 +51,8 @@ const TableBody: React.FC<TableBodyProps> = ({ children, className }) => {
 };
 
 // TableRow Component
-const TableRow: React.FC<TableRowProps> = ({ children, className, onClick }) => {
-  return <tr className={className} onClick={onClick}>{children}</tr>;
+const TableRow: React.FC<TableRowProps> = ({ children, className, onClick, "data-undo-row": undoRow }) => {
+  return <tr className={className} onClick={onClick} data-undo-row={undoRow}>{children}</tr>;
 };
 
 // TableCell Component

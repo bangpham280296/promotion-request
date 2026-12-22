@@ -5,6 +5,10 @@ import useAuth from "@/hooks/useAuth";
 import AppHeader from "@/layout/AppHeader";
 import AppSidebar from "@/layout/AppSidebar";
 import Backdrop from "@/layout/Backdrop";
+import {
+  RouteTransitionContent,
+  RouteTransitionProvider,
+} from "@/components/transition/RouteTransition";
 import { useRouter } from "next/navigation";
 import React, { useEffect } from "react";
 
@@ -39,19 +43,23 @@ export default function AdminLayout({
       : "lg:ml-[90px]";
 
   return (
-    <div className="min-h-screen xl:flex">
-      {/* Sidebar and Backdrop */}
-      <AppSidebar />
-      <Backdrop />
-      {/* Main Content Area */}
-      <div
-        className={`flex-1 min-w-0 transition-all duration-300 ease-in-out ${mainContentMargin}`}
-      >
-        {/* Header */}
-        <AppHeader />
-        {/* Page Content */}
-        <div className="p-4 mx-auto w-full md:p-6">{children}</div>
+    <RouteTransitionProvider rail={isExpanded || isHovered ? "wide" : "narrow"}>
+      <div className="min-h-screen xl:flex">
+        {/* Sidebar and Backdrop */}
+        <AppSidebar />
+        <Backdrop />
+        {/* Main Content Area */}
+        <div
+          className={`flex-1 min-w-0 transition-all duration-300 ease-in-out ${mainContentMargin}`}
+        >
+          {/* Header */}
+          <AppHeader />
+          {/* Page Content */}
+          <RouteTransitionContent className="p-4 mx-auto w-full md:p-6">
+            {children}
+          </RouteTransitionContent>
+        </div>
       </div>
-    </div>
+    </RouteTransitionProvider>
   );
 }

@@ -15,7 +15,9 @@ import { ArrowDown01, Upload } from "lucide-react";
 import RequestDetailModal, { FormState } from "./RequestDetailModal";
 import { toDBDescription } from "./ComboDescriptionTable";
 import { toast } from "sonner";
-import { type Row, downloadTemplate, importFromExcel } from "./requestDetailExcel";
+import { type Row } from "./requestDetailExcel";
+import ImportWizard from "./import/ImportWizard";
+import { downloadRequestTemplate } from "@/lib/import/request/client";
 import LoadRequestModal from "./LoadRequestModal";
 import ConfirmDialog from "@/components/ui/confirm/ConfirmDialog";
 import { formatCurrency } from "@/lib/utils/formatCurrency";
@@ -24,6 +26,8 @@ import ItemTypeChip from "@/components/common/ItemTypeChip";
 import RowMoveButtons from "@/components/common/RowMoveButtons";
 import { useDetailOrdering } from "@/hooks/useDetailOrdering";
 import { renumberRows } from "@/lib/utils/detailOrder";
+import { useUndoDelete } from "@/hooks/useUndoDelete";
+import { TrashLidIcon, undoDeleteButtonClass } from "@/components/common/undo-delete/UndoDeletePill";
 
 // Table cell styles. Pinned cells keep their own background so wide tables
 // scroll sideways underneath them; #171f2e = the card's dark surface.
@@ -60,7 +64,7 @@ export default function RequestDetailTable({ value, onChange }: DetailProps) {
     const [resetKey, setResetKey] = useState(0);
     const [selectedType, setSelectedType] = useState("Item");
     const [comboTotal, setComboTotal] = useState(0);
-    const fileInputRef = useRef<HTMLInputElement>(null);
+    const [importOpen, setImportOpen] = useState(false);
     const [loadModalOpen, setLoadModalOpen] = useState(false);
     const [clearConfirming, setClearConfirming] = useState(false);
 
@@ -71,8 +75,17 @@ export default function RequestDetailTable({ value, onChange }: DetailProps) {
     const { containerRef, highlightIndex, move, sortByItemcodeOnce } = useDetailOrdering<Row>(
         data,
         onChange,
-        { normalize: renumberRows, locked: isOpen || loadModalOpen }
+        { normalize: renumberRows, locked: isOpen || loadModalOpen || importOpen }
     );
+    // Delete a row with a 5-second Undo. A modal or dialog opening makes the delete final.
+    const { deleteRow, undoPill } = useUndoDelete<Row>({
+        rows: data,
+        setRows: onChange,
+        normalize: renumberRows,
+        locked: isOpen || loadModalOpen || importOpen || clearConfirming,
+        containerRef,
+        describe: (row, i) => `Row ${i + 1}${row.itemcode ? ` (${row.itemcode})` : ""}`,
+    });
 
     const handleFormChange = (field: string, fieldValue: any) => {
         setForm((prev) => ({ ...prev, [field]: fieldValue }));
@@ -183,24 +196,21 @@ export default function RequestDetailTable({ value, onChange }: DetailProps) {
         closeModal();
     };
 
-    const handleDelete = (index: number) => {
-        const updated = data
-            .filter((_, i) => i !== index)
-            .map((item, i) => ({ ...item, no: i + 1 }));
-        onChange(updated);
-    };
-
     const handleClearRequest = () => {
         setClearConfirming(false);
         onChange([]);
         toast.success("All request details have been deleted.", { position: "top-center" });
     };
 
-    const handleImportFile = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0];
-        if (fileInputRef.current) fileInputRef.current.value = "";
-        if (!file) return;
-        importFromExcel(file, data, onChange);
+    const handleImportRows = (rows: Row[], mode: "append" | "replace") => {
+        onChange(renumberRows(mode === "replace" ? rows : [...data, ...rows]));
+        setImportOpen(false);
+    };
+
+    const handleDownloadTemplate = () => {
+        downloadRequestTemplate().catch(() =>
+            toast.error("Could not create the template. Please try again.", { position: "top-center" })
+        );
     };
 
     return (
@@ -224,7 +234,7 @@ export default function RequestDetailTable({ value, onChange }: DetailProps) {
                     <div className="flex flex-wrap items-center gap-2">
                         <button
                             type="button"
-                            onClick={downloadTemplate}
+                            onClick={handleDownloadTemplate}
                             title="Download template"
                             className="inline-flex h-9 items-center gap-1.5 px-3 text-xs font-medium text-gray-600 dark:text-gray-300 bg-white dark:bg-gray-800/60 border border-gray-200 dark:border-gray-700 hover:text-brand-600 dark:hover:text-brand-400 hover:bg-gray-50 dark:hover:bg-white/[0.06] rounded-lg transition-colors cursor-pointer"
                         >
@@ -232,7 +242,7 @@ export default function RequestDetailTable({ value, onChange }: DetailProps) {
                         </button>
                         <button
                             type="button"
-                            onClick={() => fileInputRef.current?.click()}
+                            onClick={() => setImportOpen(true)}
                             title="Import items from Excel file"
                             className="inline-flex h-9 items-center gap-1.5 px-3 text-xs font-medium text-gray-600 dark:text-gray-300 bg-white dark:bg-gray-800/60 border border-gray-200 dark:border-gray-700 hover:text-brand-600 dark:hover:text-brand-400 hover:bg-gray-50 dark:hover:bg-white/[0.06] rounded-lg transition-colors cursor-pointer"
                         >
@@ -249,39 +259,36 @@ export default function RequestDetailTable({ value, onChange }: DetailProps) {
                     </div>
                 </div>
 
-                {/* Row 2: Sort + Clear All + Add Item */}
-                <div className="pb-3 flex items-center justify-end gap-2">
-                    {data.length > 1 && (
-                        <button
-                            type="button"
-                            onClick={sortByItemcodeOnce}
-                            title="Reorder rows: Item → Combo → Discount, then by item code. Use the arrows to fine-tune."
-                            className="inline-flex h-9 items-center gap-1.5 px-3 text-xs font-medium text-gray-600 dark:text-gray-300 bg-white dark:bg-gray-800/60 border border-gray-200 dark:border-gray-700 hover:text-brand-600 dark:hover:text-brand-400 hover:bg-gray-50 dark:hover:bg-white/[0.06] rounded-lg transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60"
-                        >
-                            <ArrowDown01 className="w-4 h-4 shrink-0" aria-hidden="true" /> Sort by item code
-                        </button>
-                    )}
-                    {data.length > 0 && (
-                        <button
-                            type="button"
-                            onClick={() => setClearConfirming(true)}
-                            className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs text-red-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-md transition-colors"
-                        >
-                            <TrashBinIcon /> Clear All
-                        </button>
-                    )}
-                    <Button size="sm" onClick={handleOpenAdd}>
-                        <PlusIcon /> Add Item
-                    </Button>
+                {/* Row 2: Sort (left, in line with the No. column) + Clear All + Add Item (right) */}
+                <div className="pb-3 flex items-center justify-between gap-2">
+                    <div>
+                        {data.length > 1 && (
+                            <button
+                                type="button"
+                                onClick={sortByItemcodeOnce}
+                                title="Reorder rows: Item → Combo → Discount, then by item code. Use the arrows to fine-tune."
+                                className="inline-flex h-9 items-center gap-1.5 px-3 text-xs font-medium text-gray-600 dark:text-gray-300 bg-white dark:bg-gray-800/60 border border-gray-200 dark:border-gray-700 hover:text-brand-600 dark:hover:text-brand-400 hover:bg-gray-50 dark:hover:bg-white/[0.06] rounded-lg transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60"
+                            >
+                                <ArrowDown01 className="w-4 h-4 shrink-0" aria-hidden="true" /> Sort by item code
+                            </button>
+                        )}
+                    </div>
+                    <div className="flex items-center gap-2">
+                        {data.length > 0 && (
+                            <button
+                                type="button"
+                                onClick={() => setClearConfirming(true)}
+                                className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs text-red-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-md transition-colors"
+                            >
+                                <TrashBinIcon /> Clear All
+                            </button>
+                        )}
+                        <Button size="sm" onClick={handleOpenAdd}>
+                            <PlusIcon /> Add Item
+                        </Button>
+                    </div>
                 </div>
             </div>
-            <input
-                ref={fileInputRef}
-                type="file"
-                accept=".xlsx,.xls"
-                className="hidden"
-                onChange={handleImportFile}
-            />
 
             {/* Table */}
             {/* Table: page scrolls vertically; wide content scrolls sideways with No. and Action pinned */}
@@ -290,7 +297,22 @@ export default function RequestDetailTable({ value, onChange }: DetailProps) {
                     <TableHeader className="border-b border-gray-100 dark:border-white/[0.05]">
                         <TableRow>
                             <TableCell isHeader className={`${TH} ${PIN_LEFT} bg-white dark:bg-[#171f2e]`}>No.</TableCell>
-                            <TableCell isHeader className={`${TH} ${PIN_LEFT_2} bg-white dark:bg-[#171f2e]`}>Item Code</TableCell>
+                            <TableCell isHeader className={`${TH} ${PIN_LEFT_2} bg-white dark:bg-[#171f2e]`}>
+                                <div className="flex items-center gap-1">
+                                    Item Code
+                                    {data.length > 1 && (
+                                        <button
+                                            type="button"
+                                            onClick={sortByItemcodeOnce}
+                                            aria-label="Sort rows by item code"
+                                            title="Sort by item code (Item → Combo → Discount). You can undo right after."
+                                            className="inline-flex h-6 w-6 items-center justify-center rounded-md text-gray-400 transition-colors hover:bg-gray-100 hover:text-brand-500 dark:hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60"
+                                        >
+                                            <ArrowDown01 className="h-3.5 w-3.5" aria-hidden="true" />
+                                        </button>
+                                    )}
+                                </div>
+                            </TableCell>
                             <TableCell isHeader className={TH}>Type</TableCell>
                             <TableCell isHeader className={`${TH} min-w-[200px]`}>Item Name</TableCell>
                             <TableCell isHeader className={`${TH} min-w-[260px]`}>Description</TableCell>
@@ -312,7 +334,7 @@ export default function RequestDetailTable({ value, onChange }: DetailProps) {
                                         No items yet. Click &quot;Add Item&quot; or{" "}
                                         <button
                                             type="button"
-                                            onClick={() => fileInputRef.current?.click()}
+                                            onClick={() => setImportOpen(true)}
                                             className="text-brand-600 hover:underline dark:text-brand-400"
                                         >
                                             Import Excel
@@ -322,7 +344,7 @@ export default function RequestDetailTable({ value, onChange }: DetailProps) {
                                     <p className="mt-1 text-xs">
                                         <button
                                             type="button"
-                                            onClick={downloadTemplate}
+                                            onClick={handleDownloadTemplate}
                                             className="text-brand-600 hover:underline dark:text-brand-400"
                                         >
                                             Download template
@@ -336,6 +358,7 @@ export default function RequestDetailTable({ value, onChange }: DetailProps) {
                                 <TableRow
                                     className={`motion-safe:transition-colors motion-safe:duration-500 ${highlightIndex === index ? "bg-brand-50 dark:bg-[#2e212e]" : "bg-white hover:bg-gray-50 dark:bg-[#171f2e] dark:hover:bg-[#1b2333]"}`}
                                     key={index}
+                                    data-undo-row={index}
                                 >
                                     <TableCell className={`pl-3 pr-2 py-2 text-gray-500 text-start text-theme-sm dark:text-gray-400 ${PIN_LEFT} bg-inherit`}>
                                         <div className="flex items-center gap-1">
@@ -377,12 +400,13 @@ export default function RequestDetailTable({ value, onChange }: DetailProps) {
                                             </button>
                                             <button
                                                 type="button"
-                                                onClick={() => handleDelete(index)}
+                                                onClick={(e) => deleteRow(index, e)}
+                                                data-undo-delete={index}
                                                 aria-label={`Delete row ${index + 1}${row.itemcode ? ` (${row.itemcode})` : ""}`}
                                                 title="Delete"
-                                                className="inline-flex h-8 w-8 items-center justify-center rounded-md text-gray-500 hover:bg-error-50 hover:text-error-700 dark:text-gray-400 dark:hover:bg-error-500/10 dark:hover:text-error-400 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60"
+                                                className={`inline-flex h-8 w-8 items-center justify-center rounded-md text-gray-500 hover:bg-error-50 hover:text-error-700 dark:text-gray-400 dark:hover:bg-error-500/10 dark:hover:text-error-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${undoDeleteButtonClass}`}
                                             >
-                                                <TrashBinIcon />
+                                                <TrashLidIcon />
                                             </button>
                                         </div>
                                     </TableCell>
@@ -416,6 +440,13 @@ export default function RequestDetailTable({ value, onChange }: DetailProps) {
                 onCancel={() => setClearConfirming(false)}
             />
 
+            <ImportWizard
+                isOpen={importOpen}
+                existingRows={data}
+                onImport={handleImportRows}
+                onClose={() => setImportOpen(false)}
+            />
+
             <LoadRequestModal
                 isOpen={loadModalOpen}
                 existingRows={data}
@@ -423,6 +454,8 @@ export default function RequestDetailTable({ value, onChange }: DetailProps) {
                 onReplace={(rows) => { onChange(rows); setLoadModalOpen(false); }}
                 onClose={() => setLoadModalOpen(false)}
             />
+
+            {undoPill}
         </div>
     );
 }

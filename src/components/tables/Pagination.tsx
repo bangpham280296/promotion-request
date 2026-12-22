@@ -1,54 +1,169 @@
+// Lucian UX/UI Prompt #043 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#043
+"use client";
+
+import { useLayoutEffect, useRef } from "react";
+import styles from "./Pagination.module.css";
+
 type PaginationProps = {
   currentPage: number;
   totalPages: number;
   onPageChange: (page: number) => void;
 };
 
+type Slot = number | "gap";
+
+/** At most 7 slots, so the pill always moves inside a fixed row of buttons. */
+function getSlots(current: number, total: number): Slot[] {
+  if (total <= 0) return [];
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+  if (current <= 4) return [1, 2, 3, 4, 5, "gap", total];
+  if (current >= total - 3)
+    return [1, "gap", total - 4, total - 3, total - 2, total - 1, total];
+  return [1, "gap", current - 1, current, current + 1, "gap", total];
+}
+
 const Pagination: React.FC<PaginationProps> = ({
   currentPage,
   totalPages,
   onPageChange,
 }) => {
-  const pagesAroundCurrent = Array.from(
-    { length: Math.min(2, totalPages) },
-    (_, i) => i + Math.max(currentPage - 1, 1)
-  );
+  const total = Math.max(0, totalPages);
+  const cur = total > 0 ? Math.min(Math.max(currentPage, 1), total) : 0;
+  const slots = getSlots(cur, total);
+
+  const pagerRef = useRef<HTMLElement>(null);
+  const indRef = useRef<HTMLSpanElement>(null);
+  const activeRef = useRef<HTMLButtonElement | null>(null);
+  const prevPageRef = useRef<number | null>(null);
+  const focusPendingRef = useRef(false);
+
+  const canPrev = cur > 1;
+  const canNext = cur > 0 && cur < total;
+
+  const go = (page: number, focus = false) => {
+    if (total <= 0 || page < 1 || page > total || page === cur) return;
+    focusPendingRef.current = focus;
+    onPageChange(page);
+  };
+
+  // Place the pill on the current page. The direction class decides which
+  // edge leads (fast ease) and which trails (spring, slight delay).
+  useLayoutEffect(() => {
+    const pager = pagerRef.current;
+    const ind = indRef.current;
+    const btn = activeRef.current;
+    if (!pager || !ind) return;
+
+    if (!btn) {
+      ind.dataset.ready = "false";
+      prevPageRef.current = null;
+      return;
+    }
+
+    const prev = prevPageRef.current;
+    const dir = prev === null || prev === cur ? 0 : cur > prev ? 1 : -1;
+    prevPageRef.current = cur;
+
+    pager.classList.toggle(styles.goR, dir > 0);
+    pager.classList.toggle(styles.goL, dir < 0);
+    ind.style.setProperty("--l", `${btn.offsetLeft}px`);
+    ind.style.setProperty(
+      "--r",
+      `${pager.clientWidth - btn.offsetLeft - btn.offsetWidth}px`
+    );
+    ind.dataset.ready = "true";
+
+    if (focusPendingRef.current) {
+      focusPendingRef.current = false;
+      btn.focus();
+    }
+  }, [cur, total]);
+
+  // On resize, snap the pill to the new layout without animating.
+  useLayoutEffect(() => {
+    const pager = pagerRef.current;
+    const ind = indRef.current;
+    if (!pager || !ind || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => {
+      const btn = activeRef.current;
+      if (!btn) return;
+      const hadR = pager.classList.contains(styles.goR);
+      const hadL = pager.classList.contains(styles.goL);
+      pager.classList.remove(styles.goR, styles.goL);
+      ind.style.setProperty("--l", `${btn.offsetLeft}px`);
+      ind.style.setProperty(
+        "--r",
+        `${pager.clientWidth - btn.offsetLeft - btn.offsetWidth}px`
+      );
+      void ind.offsetWidth;
+      pager.classList.toggle(styles.goR, hadR);
+      pager.classList.toggle(styles.goL, hadL);
+    });
+    ro.observe(pager);
+    return () => ro.disconnect();
+  }, []);
+
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+    if (d) {
+      e.preventDefault();
+      go(cur + d, true);
+    }
+  };
 
   return (
     <div className="flex items-center justify-center">
-      <button
-        type="button"
-        onClick={() => onPageChange(currentPage - 1)}
-        disabled={currentPage <= 1}
-        className="mr-2.5 flex items-center h-10 justify-center rounded-lg border border-gray-300 bg-white px-3.5 py-2.5 text-gray-700 shadow-theme-xs hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-white/[0.03] text-sm"
+      <nav
+        ref={pagerRef}
+        className={styles.u043}
+        aria-label="Pagination"
+        onKeyDown={onKeyDown}
       >
-        Previous
-      </button>
-      <div className="flex items-center gap-2">
-        {currentPage > 3 && <span className="px-2">...</span>}
-        {pagesAroundCurrent.map((page) => (
-          <button
-            type="button"
-            key={page}
-            onClick={() => onPageChange(page)}
-            className={`px-4 py-2 rounded cursor-pointer ${currentPage === page
-              ? "bg-brand-500 text-white"
-              : "text-gray-700 dark:text-gray-400"
-              } flex w-10 items-center justify-center h-10 rounded-lg text-sm font-medium hover:bg-blue-500/[0.08] hover:text-brand-500 dark:hover:text-brand-500`}
-          >
-            {page}
-          </button>
-        ))}
-        {currentPage < totalPages - 2 && <span className="px-2">...</span>}
-      </div>
-      <button
-        type="button"
-        onClick={() => onPageChange(currentPage + 1)}
-        disabled={currentPage >= totalPages || totalPages === 0}
-        className="ml-2.5 flex items-center justify-center rounded-lg border border-gray-300 bg-white px-3.5 py-2.5 text-gray-700 shadow-theme-xs text-sm hover:bg-gray-50 h-10 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-white/[0.03]"
-      >
-        Next
-      </button>
+        <span ref={indRef} className={styles.ind} aria-hidden="true" />
+        <button
+          type="button"
+          className={styles.ar}
+          aria-label="Previous page"
+          aria-disabled={!canPrev}
+          onClick={() => go(cur - 1, true)}
+        >
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M10 3.5L5.5 8l4.5 4.5" />
+          </svg>
+        </button>
+
+        {slots.map((slot, i) =>
+          slot === "gap" ? (
+            <span key={`slot-${i}`} className={styles.gap} aria-hidden="true">
+              …
+            </span>
+          ) : (
+            <button
+              key={`slot-${i}`}
+              ref={slot === cur ? activeRef : undefined}
+              type="button"
+              className={styles.pg}
+              aria-label={`Page ${slot}`}
+              aria-current={slot === cur ? "page" : undefined}
+              onClick={() => go(slot)}
+            >
+              {slot}
+            </button>
+          )
+        )}
+
+        <button
+          type="button"
+          className={styles.ar}
+          aria-label="Next page"
+          aria-disabled={!canNext}
+          onClick={() => go(cur + 1, true)}
+        >
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M6 3.5L10.5 8 6 12.5" />
+          </svg>
+        </button>
+      </nav>
     </div>
   );
 };

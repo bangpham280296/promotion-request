@@ -7,6 +7,11 @@ import useAuth from "@/hooks/useAuth";
 import useProfile from "@/hooks/useProfile";
 import { useSidebar } from "../context/SidebarContext";
 import {
+  ActiveMarker,
+  LinkPendingReporter,
+  usePendingHref,
+} from "@/components/transition/RouteTransition";
+import {
   BoxIcon,
   CalenderIcon,
   ChevronDownIcon,
@@ -131,11 +136,13 @@ const AppSidebar: React.FC = () => {
               <Link
                 href={nav.path}
                 prefetch={true}
-                className={`menu-item group ${isActive(nav.path) ? "menu-item-active" : "menu-item-inactive"
+                aria-current={isActive(nav.path) ? "page" : undefined}
+                data-nav-selected={isSelected(nav.path) ? "true" : undefined}
+                className={`menu-item group ${isSelected(nav.path) ? "menu-item-active" : "menu-item-inactive"
                   }`}
               >
                 <span
-                  className={`${isActive(nav.path)
+                  className={`${isSelected(nav.path)
                     ? "menu-item-icon-active"
                     : "menu-item-icon-inactive"
                     }`}
@@ -145,6 +152,7 @@ const AppSidebar: React.FC = () => {
                 {(isExpanded || isHovered || isMobileOpen) && (
                   <span className={`menu-item-text`}>{nav.name}</span>
                 )}
+                <LinkPendingReporter href={nav.path} />
               </Link>
             )
           )}
@@ -153,6 +161,7 @@ const AppSidebar: React.FC = () => {
               ref={(el) => {
                 subMenuRefs.current[`${menuType}-${index}`] = el;
               }}
+              data-submenu
               className="overflow-hidden transition-all duration-300"
               style={{
                 height:
@@ -167,12 +176,15 @@ const AppSidebar: React.FC = () => {
                     <Link
                       href={subItem.path}
                       prefetch={true}
-                      className={`menu-dropdown-item ${isActive(subItem.path)
+                      aria-current={isActive(subItem.path) ? "page" : undefined}
+                      data-nav-selected={isSelected(subItem.path) ? "true" : undefined}
+                      className={`menu-dropdown-item ${isSelected(subItem.path)
                         ? "menu-dropdown-item-active"
                         : "menu-dropdown-item-inactive"
                         }`}
                     >
                       {subItem.name}
+                      <LinkPendingReporter href={subItem.path} />
                       <span className="flex items-center gap-1 ml-auto">
                         {subItem.new && (
                           <span
@@ -214,19 +226,25 @@ const AppSidebar: React.FC = () => {
     {}
   );
   const subMenuRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const menuBoxRef = useRef<HTMLDivElement | null>(null);
 
   // const isActive = (path: string) => path === pathname;
   const isActive = useCallback((path: string) => path === pathname, [pathname]);
+  // Visual selection answers on click; aria-current stays on the real page.
+  const pendingHref = usePendingHref();
+  const selectedPath = pendingHref ?? pathname;
+  const isSelected = (path: string) => path === selectedPath;
 
   useEffect(() => {
-    // Check if the current path matches any submenu item
+    // Check if the selected path matches any submenu item (the chosen one
+    // while its page loads, so the open group follows the click at once)
     let submenuMatched = false;
     ["main", "others"].forEach((menuType) => {
       const items = menuType === "main" ? navItems : othersItems;
       items.forEach((nav, index) => {
         if (nav.subItems) {
           nav.subItems.forEach((subItem) => {
-            if (isActive(subItem.path)) {
+            if (subItem.path === selectedPath) {
               setOpenSubmenu({
                 type: menuType as "main" | "others",
                 index,
@@ -242,7 +260,7 @@ const AppSidebar: React.FC = () => {
     if (!submenuMatched) {
       setOpenSubmenu(null);
     }
-  }, [pathname, isActive]);
+  }, [selectedPath]);
 
   useEffect(() => {
     // Set the height of the submenu items when the submenu is opened
@@ -314,7 +332,11 @@ const AppSidebar: React.FC = () => {
       {/* Main Navigation with Slim Scrollbar & min-h-0 flex prevention */}
       <div className="flex-1 min-h-0 flex flex-col overflow-hidden duration-300 ease-linear">
         <nav className="flex-1 min-h-0 overflow-y-auto custom-scrollbar py-2 pr-1">
-          <div className="flex flex-col gap-4">
+          <div ref={menuBoxRef} className="relative flex flex-col gap-4">
+            <ActiveMarker
+              containerRef={menuBoxRef}
+              watch={`${pendingHref ?? pathname}|${isExpanded}|${isHovered}|${isMobileOpen}|${isAdmin}`}
+            />
             <div>
               <h2
                 className={`mb-2 text-xs uppercase flex leading-5 text-gray-500 dark:text-gray-400 font-semibold tracking-wider ${
